@@ -1304,3 +1304,33 @@ body {
 /* two short facts fit one row inside a half-width card */
 .card-meta { flex-wrap: nowrap; overflow: hidden; }
 .card-meta > * { white-space: nowrap; }
+
+/* --- album header: rounded square controls, name at the start, back at the end --- */
+
+.album-top { align-items: center; }
+.album-top .grow { text-align: start; }
+.album-hero, .album-hero .desc, .album-stats { text-align: start; }
+.album-top-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+
+.square-btn {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-1);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
+}
+.square-btn:hover { border-color: var(--line-strong); }
+.square-btn:active { transform: scale(0.96); }
+.square-btn.sm { width: 36px; height: 36px; border-radius: 12px; }
+
+/* the glyph points back in whichever direction the page reads */
+[dir='rtl'] [data-action='back'] .icon { transform: scaleX(-1); }

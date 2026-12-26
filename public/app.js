@@ -297,6 +297,25 @@ function shot(photo, index) {
   `;
 }
 
+/**
+ * The header every album-scoped page shares: the name sits at the inline start
+ * and the back button at the inline end, so in Arabic the button is on the left
+ * and in English it is on the right, always opposite the name.
+ */
+function albumTopBar(album, isOwner) {
+  return `
+    <div class="album-top">
+      <div class="grow">
+        <h1 class="album-title">${esc(album.name)}</h1>
+      </div>
+      <div class="album-top-actions">
+        ${isOwner ? `<button class="square-btn" data-action="album-menu" aria-label="${t('album.options')}">${icon('more')}</button>` : ''}
+        <button class="square-btn" data-action="back" aria-label="${t('action.back')}">${icon('chevronLeft')}</button>
+      </div>
+    </div>
+  `;
+}
+
 function viewAlbum() {
   const { album, members = [], photos = [], invites = [] } = state.album;
   const isOwner = album.owner_id === state.user?.id;
@@ -304,11 +323,7 @@ function viewAlbum() {
   return `
     <main class="main">
       <div class="shell view">
-        <div class="album-top">
-          <button class="btn-icon solid" data-action="back" aria-label="${t('action.back')}">${icon('chevronRight')}</button>
-          <div class="grow"><h1 class="album-title">${esc(album.name)}</h1></div>
-          ${isOwner ? `<button class="btn-icon" data-action="album-menu" aria-label="${t('album.options')}">${icon('more')}</button>` : ''}
-        </div>
+        ${albumTopBar(album, isOwner)}
 
         <header class="album-hero">
           ${album.description ? `<p class="desc">${esc(album.description)}</p>` : ''}
@@ -694,7 +709,7 @@ function lightbox() {
           <span class="when" title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
         </div>
         <span class="lightbox-counter">${AR(index + 1)} / ${AR(photos.length)}</span>
-        <button class="btn-icon" data-action="close-lightbox" aria-label="${t('action.close')}">${icon('close')}</button>
+        <button class="square-btn sm" data-action="close-lightbox" aria-label="${t('action.close')}">${icon('close')}</button>
       </div>
 
       <div class="lightbox-stage">
