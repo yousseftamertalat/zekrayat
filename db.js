@@ -1,0 +1,112 @@
+'use strict';
+
+/**
+ * One storage layer for both local use and the cloud.
+ *
+ * - Locally it opens a SQLite file under ./data (nothing to install).
+ * - In production it points at Turso (libSQL) when TURSO_DATABASE_URL is set,
+ *   so the app itself can run on a host with no persistent disk.
+ *
+ * Photos live in the database as blobs: one durable store, no object-storage
+ * account, and a redeploy cannot lose them.
+ */
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { createClient } = require('@libsql/client');
+
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, 'data');
+
+const remoteUrl = process.env.TURSO_DATABASE_URL;
+const url = remoteUrl || `file:${path.join(DATA_DIR, 'moments.db')}`;
+
+if (!remoteUrl) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const client = createClient({
+  url,
+  authToken: process.env.TURSO_AUTH_TOKEN || undefined,
+});
+
+const isRemote = Boolean(remoteUrl);
+
+async function all(sql, args = []) {
+  const result = await client.execute({ sql, args });
+  return result.rows;
+}
+
+async function get(sql, args = []) {
+  const rows = await all(sql, args);
+  return rows[0] || null;
+}
+
+async function run(sql, args = []) {
+  return client.execute({ sql, args });
+}
+
+async function init() {
+  await client.execute('PRAGMA journal_mode = WAL').catch(() => {});
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS users (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      name          TEXT NOT NULL,
+      email         TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at    TEXT NOT NULL
+    )
+  `);
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS sessions (
+      token      TEXT PRIMARY KEY,
+      user_id    INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL
+    )
+  `);
+  await client.execute('CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id)');
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS albums (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT NOT NULL,
+      description TEXT,
+      owner_id    INTEGER NOT NULL,
+      created_at  TEXT NOT NULL
+    )
+  `);
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS album_members (
+      album_id  INTEGER NOT NULL,
+      user_id   INTEGER NOT NULL,
+      role      TEXT NOT NULL DEFAULT 'member',
+      joined_at TEXT NOT NULL,
+      PRIMARY KEY (album_id, user_id)
+    )
+  `);
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS invites (
+      album_id   INTEGER NOT NULL,
+      email      TEXT NOT NULL,
+      invited_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (album_id, email)
+    )
+  `);
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS photos (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      album_id      INTEGER NOT NULL,
+      user_id       INTEGER NOT NULL,
+      filename      TEXT NOT NULL,
+      original_name TEXT,
+      mime_type     TEXT NOT NULL,
+      size          INTEGER NOT NULL,
+      caption       TEXT,
+      created_at    TEXT NOT NULL,
+      data          BLOB NOT NULL
+    )
+  `);
+  await client.execute('CREATE INDEX IF NOT EXISTS photos_album ON photos(album_id, created_at DESC)');
+}
+
+module.exports = { client, all, get, run, init, DATA_DIR, isRemote, url };

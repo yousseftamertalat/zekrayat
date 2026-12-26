@@ -1,0 +1,25 @@
+# Deploy on Render (https://render.com).
+#
+# The app keeps everything in the database - accounts, albums and the photos
+# themselves - so it needs no disk and survives redeploys, restarts and the
+# free tier spinning the service down when it is idle.
+#
+# Before the first deploy, create a Turso database and put its URL and token in
+# the two secret env vars below (Render asks for them when you apply this file).
+services:
+  - type: web
+    name: zekrayat
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false

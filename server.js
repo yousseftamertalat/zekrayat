@@ -1,0 +1,441 @@
+'use strict';
+
+const path = require('node:path');
+const express = require('express');
+const multer = require('multer');
+
+const { all, get, run, init } = require('./db');
+const {
+  hashPassword,
+  verifyPassword,
+  createSession,
+  getUserBySession,
+  destroySession,
+  SESSION_DAYS,
+} = require('./auth');
+
+const PORT = Number(process.env.PORT || 3000);
+const SESSION_COOKIE = 'moments_sid';
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_FILES_PER_REQUEST = 10;
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '256kb' }));
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+
+const now = () => new Date().toISOString();
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+/* ------------------------------------------------------------------ sessions */
+
+function parseCookies(header = '') {
+  const jar = {};
+  for (const part of String(header).split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    const key = part.slice(0, eq).trim();
+    if (!key) continue;
+    try {
+      jar[key] = decodeURIComponent(part.slice(eq + 1).trim());
+    } catch {
+      jar[key] = part.slice(eq + 1).trim();
+    }
+  }
+  return jar;
+}
+
+function setSessionCookie(res, token) {
+  const parts = [
+    `${SESSION_COOKIE}=${token}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${SESSION_DAYS * 24 * 60 * 60}`,
+  ];
+  if (process.env.COOKIE_SECURE === 'true') parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(res) {
+  const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+  if (process.env.COOKIE_SECURE === 'true') parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+app.use(wrap(async (req, res, next) => {
+  const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  req.sessionToken = token || null;
+  req.user = token ? await getUserBySession(token) : null;
+  next();
+}));
+
+function requireUser(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: 'لازم تسجل دخول الأول.' });
+  next();
+}
+
+/* --------------------------------------------------------------- rate limits */
+
+const attempts = new Map();
+function tooManyAttempts(key) {
+  const entry = attempts.get(key);
+  if (!entry) return false;
+  if (Date.now() > entry.resetAt) {
+    attempts.delete(key);
+    return false;
+  }
+  return entry.count >= 10;
+}
+function noteAttempt(key) {
+  const entry = attempts.get(key) || { count: 0, resetAt: Date.now() + 10 * 60 * 1000 };
+  entry.count += 1;
+  attempts.set(key, entry);
+}
+
+/* --------------------------------------------------------------------- auth */
+
+app.post('/api/auth/signup', wrap(async (req, res) => {
+  const name = String(req.body?.name ?? '').trim().slice(0, 60);
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  const password = String(req.body?.password ?? '');
+
+  if (name.length < 2) return res.status(400).json({ error: 'اكتب اسمك (حرفين على الأقل).', field: 'name' });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', field: 'email' });
+  if (password.length < 8) return res.status(400).json({ error: 'الباسورد لازم ٨ حروف أو أكتر.', field: 'password' });
+  if (await get('SELECT id FROM users WHERE email = ?', [email])) {
+    return res.status(409).json({ error: 'الإيميل ده متسجل قبل كده، جرب تسجل دخول.', field: 'email' });
+  }
+
+  const created = await run(
+    'INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)',
+    [name, email, hashPassword(password), now()],
+  );
+  const userId = Number(created.lastInsertRowid);
+
+  // Any invitation waiting for this email becomes a real membership now.
+  const pending = await all('SELECT album_id FROM invites WHERE email = ?', [email]);
+  for (const invite of pending) {
+    await run(
+      'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+      [Number(invite.album_id), userId, 'member', now()],
+    );
+  }
+  await run('DELETE FROM invites WHERE email = ?', [email]);
+
+  setSessionCookie(res, await createSession(userId));
+  res.status(201).json({ user: { id: userId, name, email }, joinedAlbums: pending.length });
+}));
+
+app.post('/api/auth/login', wrap(async (req, res) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  const password = String(req.body?.password ?? '');
+  const key = `${req.ip}|${email}`;
+  if (tooManyAttempts(key)) {
+    return res.status(429).json({ error: 'محاولات كتير غلط. استنى ١٠ دقايق وجرب تاني.' });
+  }
+
+  const user = await get('SELECT id, name, email, password_hash FROM users WHERE email = ?', [email]);
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    noteAttempt(key);
+    return res.status(401).json({ error: 'الإيميل أو الباسورد غلط.' });
+  }
+
+  attempts.delete(key);
+  setSessionCookie(res, await createSession(Number(user.id)));
+  res.json({ user: { id: Number(user.id), name: user.name, email: user.email } });
+}));
+
+app.post('/api/auth/logout', wrap(async (req, res) => {
+  await destroySession(req.sessionToken);
+  clearSessionCookie(res);
+  res.json({ ok: true });
+}));
+
+app.get('/api/me', (req, res) => {
+  res.json({ user: req.user || null });
+});
+
+/* ------------------------------------------------------------------- albums */
+
+const albumFields = `
+  a.id, a.name, a.description, a.created_at, a.owner_id,
+  (SELECT COUNT(*) FROM album_members m2 WHERE m2.album_id = a.id) AS member_count,
+  (SELECT COUNT(*) FROM photos p WHERE p.album_id = a.id) AS photo_count,
+  (SELECT p.id FROM photos p WHERE p.album_id = a.id ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS cover_id,
+  (SELECT u.name FROM users u WHERE u.id = a.owner_id) AS owner_name
+`;
+
+function shapeAlbum(row) {
+  return {
+    id: Number(row.id),
+    name: row.name,
+    description: row.description,
+    created_at: row.created_at,
+    owner_id: Number(row.owner_id),
+    member_count: Number(row.member_count),
+    photo_count: Number(row.photo_count),
+    owner_name: row.owner_name,
+    cover_url: row.cover_id ? `/photos/${Number(row.cover_id)}` : null,
+  };
+}
+
+async function membership(albumId, userId) {
+  return get('SELECT * FROM album_members WHERE album_id = ? AND user_id = ?', [albumId, userId]);
+}
+
+async function loadAlbum(req, res) {
+  const row = await get(`SELECT ${albumFields} FROM albums a WHERE a.id = ?`, [Number(req.params.id)]);
+  if (!row) {
+    res.status(404).json({ error: 'الألبوم مش موجود.' });
+    return null;
+  }
+  if (!(await membership(Number(row.id), req.user.id))) {
+    res.status(403).json({ error: 'مش عضو في الألبوم ده.' });
+    return null;
+  }
+  return shapeAlbum(row);
+}
+
+app.get('/api/albums', requireUser, wrap(async (req, res) => {
+  const rows = await all(
+    `SELECT ${albumFields}
+     FROM albums a
+     JOIN album_members m ON m.album_id = a.id AND m.user_id = ?
+     ORDER BY a.created_at DESC`,
+    [req.user.id],
+  );
+  res.json({ albums: rows.map(shapeAlbum) });
+}));
+
+app.post('/api/albums', requireUser, wrap(async (req, res) => {
+  const name = String(req.body?.name ?? '').trim().slice(0, 80);
+  const description = String(req.body?.description ?? '').trim().slice(0, 300) || null;
+  if (name.length < 2) return res.status(400).json({ error: 'اكتب اسم للألبوم.', field: 'name' });
+
+  const created = await run(
+    'INSERT INTO albums (name, description, owner_id, created_at) VALUES (?, ?, ?, ?)',
+    [name, description, req.user.id, now()],
+  );
+  const albumId = Number(created.lastInsertRowid);
+  await run(
+    'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)',
+    [albumId, req.user.id, 'owner', now()],
+  );
+
+  const row = await get(`SELECT ${albumFields} FROM albums a WHERE a.id = ?`, [albumId]);
+  res.status(201).json({ album: shapeAlbum(row) });
+}));
+
+app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+
+  const members = await all(
+    `SELECT u.id, u.name, u.email, m.role, m.joined_at
+     FROM album_members m JOIN users u ON u.id = m.user_id
+     WHERE m.album_id = ?
+     ORDER BY CASE m.role WHEN 'owner' THEN 0 ELSE 1 END, m.joined_at`,
+    [album.id],
+  );
+
+  const photos = await all(
+    `SELECT p.id, p.original_name, p.mime_type, p.size, p.caption, p.created_at,
+            u.id AS uploader_id, u.name AS uploader_name
+     FROM photos p JOIN users u ON u.id = p.user_id
+     WHERE p.album_id = ?
+     ORDER BY p.created_at DESC, p.id DESC`,
+    [album.id],
+  );
+
+  const invites = await all(
+    'SELECT email, created_at FROM invites WHERE album_id = ? ORDER BY created_at',
+    [album.id],
+  );
+
+  res.json({
+    album,
+    members: members.map((m) => ({ ...m, id: Number(m.id) })),
+    invites,
+    photos: photos.map((p) => ({
+      id: Number(p.id),
+      url: `/photos/${Number(p.id)}`,
+      caption: p.caption,
+      created_at: p.created_at,
+      size: Number(p.size),
+      mime_type: p.mime_type,
+      uploader_id: Number(p.uploader_id),
+      uploader_name: p.uploader_name,
+    })),
+  });
+}));
+
+app.post('/api/albums/:id/invite', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+
+  const email = String(req.body?.email ?? '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) {
+    return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', field: 'email' });
+  }
+
+  const invitee = await get('SELECT id, name FROM users WHERE email = ?', [email]);
+  if (invitee) {
+    if (await membership(album.id, Number(invitee.id))) {
+      return res.json({ status: 'already_member', email, name: invitee.name });
+    }
+    await run(
+      'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+      [album.id, Number(invitee.id), 'member', now()],
+    );
+    return res.json({ status: 'added', email, name: invitee.name });
+  }
+
+  await run(
+    'INSERT INTO invites (album_id, email, invited_by, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+    [album.id, email, req.user.id, now()],
+  );
+  res.json({ status: 'invited', email });
+}));
+
+/* ------------------------------------------------------------------ uploads */
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: MAX_FILES_PER_REQUEST },
+  fileFilter: (req, file, cb) => cb(null, ALLOWED_TYPES.has(file.mimetype)),
+});
+
+app.post(
+  '/api/albums/:id/photos',
+  requireUser,
+  upload.array('photos', MAX_FILES_PER_REQUEST),
+  wrap(async (req, res) => {
+    const album = await loadAlbum(req, res);
+    if (!album) return;
+
+    const files = req.files || [];
+    if (!files.length) {
+      return res.status(400).json({ error: 'مفيش صور مرفوعة (JPG أو PNG أو WebP أو GIF).' });
+    }
+
+    const caption = String(req.body?.caption ?? '').trim().slice(0, 300) || null;
+    const created = [];
+
+    for (const file of files) {
+      const result = await run(
+        `INSERT INTO photos (album_id, user_id, filename, original_name, mime_type, size, caption, created_at, data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          album.id,
+          req.user.id,
+          file.originalname || 'photo',
+          file.originalname || null,
+          file.mimetype,
+          file.size,
+          caption,
+          now(),
+          file.buffer,
+        ],
+      );
+      const id = Number(result.lastInsertRowid);
+      created.push({
+        id,
+        url: `/photos/${id}`,
+        caption,
+        uploader_id: req.user.id,
+        uploader_name: req.user.name,
+        created_at: now(),
+      });
+    }
+
+    res.status(201).json({ photos: created });
+  }),
+);
+
+app.get('/photos/:id', requireUser, wrap(async (req, res) => {
+  const photo = await get('SELECT id, album_id, mime_type, data FROM photos WHERE id = ?', [Number(req.params.id)]);
+  if (!photo) return res.status(404).json({ error: 'الصورة مش موجودة.' });
+  if (!(await membership(Number(photo.album_id), req.user.id))) {
+    return res.status(403).json({ error: 'مش عضو في الألبوم ده.' });
+  }
+
+  const bytes = Buffer.from(photo.data);
+  res.setHeader('Content-Type', photo.mime_type || 'image/jpeg');
+  res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+  res.setHeader('ETag', `"photo-${Number(photo.id)}"`);
+  res.send(bytes);
+}));
+
+app.delete('/api/albums/:id/photos/:photoId', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+
+  const photo = await get('SELECT id, user_id FROM photos WHERE id = ? AND album_id = ?', [
+    Number(req.params.photoId),
+    album.id,
+  ]);
+  if (!photo) return res.status(404).json({ error: 'الصورة مش موجودة.' });
+  if (Number(photo.user_id) !== req.user.id && album.owner_id !== req.user.id) {
+    return res.status(403).json({ error: 'مش مسموح تمسح الصورة دي.' });
+  }
+
+  await run('DELETE FROM photos WHERE id = ?', [Number(photo.id)]);
+  res.json({ ok: true });
+}));
+
+app.delete('/api/albums/:id', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+  if (album.owner_id !== req.user.id) {
+    return res.status(403).json({ error: 'صاحب الألبوم بس اللي يقدر يمسحه.' });
+  }
+
+  await run('DELETE FROM photos WHERE album_id = ?', [album.id]);
+  await run('DELETE FROM album_members WHERE album_id = ?', [album.id]);
+  await run('DELETE FROM invites WHERE album_id = ?', [album.id]);
+  await run('DELETE FROM albums WHERE id = ?', [album.id]);
+  res.json({ ok: true });
+}));
+
+/* ------------------------------------------------------------------- static */
+
+app.get('/api/health', wrap(async (req, res) => {
+  await get('SELECT 1 AS ok');
+  res.json({ ok: true });
+}));
+
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', index: false }));
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path.startsWith('/photos/')) return next();
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+/* ------------------------------------------------------------------- errors */
+
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    const message = err.code === 'LIMIT_FILE_SIZE'
+      ? 'الصورة أكبر من ١٢ ميجا.'
+      : 'مش قادر أرفع الملفات دي.';
+    return res.status(400).json({ error: message });
+  }
+  console.error(err);
+  res.status(500).json({ error: 'حصل خطأ عندنا، جرب تاني.' });
+});
+
+init()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`\n  ذكرياتنا شغالة على http://localhost:${PORT}\n`);
+    });
+  })
+  .catch((error) => {
+    console.error('failed to start', error);
+    process.exit(1);
+  });

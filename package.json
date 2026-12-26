@@ -1,0 +1,21 @@
+{
+  "name": "moments",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Shared photo albums for friends and classmates - ذكرياتنا",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "express": "^4.22.3",
+    "multer": "^2.5.0"
+  }
+}
