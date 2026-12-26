@@ -8,11 +8,14 @@ const { all, get, run, init } = require('./db');
 const {
   hashPassword,
   verifyPassword,
+  needsRehash,
+  passwordProblem,
   createSession,
   getUserBySession,
   destroySession,
   SESSION_DAYS,
 } = require('./auth');
+const throttle = require('./throttle');
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_COOKIE = 'moments_sid';
@@ -23,6 +26,9 @@ const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/g
 
 const app = express();
 app.disable('x-powered-by');
+// The host is one proxy in front of us, so the client address arrives in
+// x-forwarded-for and req.ip can be trusted to be the person, not the proxy.
+app.set('trust proxy', 1);
 
 // The schema is created once per process, on the first request, so the same
 // app works both as a long-running server and as a serverless function.
@@ -96,20 +102,22 @@ function requireUser(req, res, next) {
 
 /* --------------------------------------------------------------- rate limits */
 
-const attempts = new Map();
-function tooManyAttempts(key) {
-  const entry = attempts.get(key);
-  if (!entry) return false;
-  if (Date.now() > entry.resetAt) {
-    attempts.delete(key);
-    return false;
-  }
-  return entry.count >= 10;
-}
-function noteAttempt(key) {
-  const entry = attempts.get(key) || { count: 0, resetAt: Date.now() + 10 * 60 * 1000 };
-  entry.count += 1;
-  attempts.set(key, entry);
+// One counter per account and one per client, both in the database so they hold
+// across instances. A correct password is never refused: the pause only ever
+// slows down wrong ones.
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A syntactically valid hash of nothing in particular: verifying against it
+// costs the same as verifying a real account, so a missing address and a wrong
+// password take the same time.
+const DUMMY_HASH = `scrypt2:${'0'.repeat(32)}:${'0'.repeat(128)}`;
+
+function rateLimited(res, seconds) {
+  res.setHeader('Retry-After', String(Math.max(1, Math.ceil(seconds))));
+  return res.status(429).json({
+    error: `محاولات كتير غلط. استنى ${Math.ceil(seconds / 60) || 1} دقيقة وجرب تاني.`,
+    code: 'RATE_LIMIT',
+    retry_after: Math.max(1, Math.ceil(seconds)),
+  });
 }
 
 /* --------------------------------------------------------------------- auth */
@@ -119,16 +127,22 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase();
   const password = String(req.body?.password ?? '');
 
+  // One client cannot fill the database with accounts.
+  if (!(await throttle.signupAllowed(throttle.clientIp(req)))) {
+    return rateLimited(res, 60 * 60);
+  }
+
   if (name.length < 2) return res.status(400).json({ error: 'اكتب اسمك (حرفين على الأقل).', code: 'NAME_SHORT', field: 'name' });
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', code: 'EMAIL_INVALID', field: 'email' });
-  if (password.length < 8) return res.status(400).json({ error: 'الباسورد لازم ٨ حروف أو أكتر.', code: 'PASSWORD_SHORT', field: 'password' });
+  const weak = passwordProblem(password);
+  if (weak) return res.status(400).json({ error: weak, code: 'PASSWORD_WEAK', field: 'password' });
   if (await get('SELECT id FROM users WHERE email = ?', [email])) {
     return res.status(409).json({ error: 'الإيميل ده متسجل قبل كده، جرب تسجل دخول.', code: 'EMAIL_TAKEN', field: 'email' });
   }
 
   const created = await run(
     'INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)',
-    [name, email, hashPassword(password), now()],
+    [name, email, await hashPassword(password), now()],
   );
   const userId = Number(created.lastInsertRowid);
 
@@ -145,27 +159,49 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
 app.post('/api/auth/login', wrap(async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase();
   const password = String(req.body?.password ?? '');
-  const key = `${req.ip}|${email}`;
-  if (tooManyAttempts(key)) {
-    return res.status(429).json({ error: 'محاولات كتير غلط. استنى ١٠ دقايق وجرب تاني.', code: 'RATE_LIMIT' });
-  }
+  const ip = throttle.clientIp(req);
+  const accountKey = `acct:${email}`;
+  const ipKey = `ip:${ip}`;
+
+  const paused = Math.max(await throttle.lockRemaining(accountKey), await throttle.lockRemaining(ipKey));
 
   const user = await get('SELECT id, name, email, password_hash, avatar_updated_at FROM users WHERE email = ?', [email]);
-  if (!user || !verifyPassword(password, user.password_hash)) {
-    noteAttempt(key);
-    return res.status(401).json({ error: 'الإيميل أو الباسورد غلط.', code: 'BAD_CREDENTIALS' });
+  // Always run a verify, so an address that does not exist costs the same time
+  // as one that does and nobody can map the accounts from the clock.
+  const ok = await verifyPassword(password, user ? user.password_hash : DUMMY_HASH);
+
+  if (ok && user) {
+    await Promise.all([throttle.reset(accountKey), throttle.reset(ipKey)]);
+    // A pause never refuses the right password; it only slows it down.
+    if (paused) await sleep(500);
+    if (needsRehash(user.password_hash)) {
+      await run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), Number(user.id)]);
+    }
+    setSessionCookie(res, await createSession(Number(user.id)));
+    return res.json({
+      user: {
+        id: Number(user.id),
+        name: user.name,
+        email: user.email,
+        avatar_url: user.avatar_updated_at ? `/api/users/${Number(user.id)}/avatar?v=${encodeURIComponent(user.avatar_updated_at)}` : null,
+      },
+    });
   }
 
-  attempts.delete(key);
-  setSessionCookie(res, await createSession(Number(user.id)));
-  res.json({
-    user: {
-      id: Number(user.id),
-      name: user.name,
-      email: user.email,
-      avatar_url: user.avatar_updated_at ? `/api/users/${Number(user.id)}/avatar?v=${encodeURIComponent(user.avatar_updated_at)}` : null,
-    },
-  });
+  const accountFails = await throttle.record(accountKey, throttle.DAY_MS);
+  const ipFails = await throttle.record(ipKey, throttle.IP_WINDOW_MS);
+  if (accountFails > throttle.ACCOUNT_FREE) {
+    await throttle.setLock(accountKey, throttle.backoffSeconds(accountFails));
+  }
+  if (ipFails > throttle.IP_FREE) {
+    await throttle.setLock(ipKey, throttle.IP_LOCK_S);
+  }
+
+  if (paused) {
+    await sleep(300);
+    return rateLimited(res, paused);
+  }
+  return res.status(401).json({ error: 'الإيميل أو الباسورد غلط.', code: 'BAD_CREDENTIALS' });
 }));
 
 app.post('/api/auth/logout', wrap(async (req, res) => {

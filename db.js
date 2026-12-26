@@ -123,6 +123,19 @@ async function init() {
     }
   }
   await client.execute('CREATE INDEX IF NOT EXISTS invites_email ON invites(email, status)');
+
+  // Login and signup counters. A table of their own so the throttle state is
+  // shared by every instance instead of dying with one process.
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS auth_throttle (
+      key          TEXT PRIMARY KEY,
+      fails        INTEGER NOT NULL DEFAULT 0,
+      first_at     TEXT NOT NULL,
+      last_at      TEXT NOT NULL,
+      locked_until TEXT
+    )
+  `);
+  await client.execute('CREATE INDEX IF NOT EXISTS auth_throttle_last ON auth_throttle(last_at)');
 }
 
 module.exports = { client, all, get, run, init, DATA_DIR, isRemote, url };
