@@ -119,8 +119,6 @@ const I18N = {
     /* joining through a link */
     'join.title': 'عزومة على ألبوم',
     'join.by': 'من {name}',
-    'join.photos': '{n} صورة',
-    'join.members': '{n} عضو',
     'join.cta': 'انضم للألبوم',
     'join.needAccount': 'سجّل دخولك الأول وانضم',
     'join.dead.title': 'اللينك ده مش شغال',
@@ -357,8 +355,6 @@ const I18N = {
     /* joining through a link */
     'join.title': 'Album invitation',
     'join.by': 'From {name}',
-    'join.photos': '{n} photos',
-    'join.members': '{n} members',
     'join.cta': 'Join the album',
     'join.needAccount': 'Sign in first, then join',
     'join.dead.title': 'This link does not work',

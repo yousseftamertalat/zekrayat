@@ -260,10 +260,22 @@ function viewAuth() {
   `;
 }
 
+/**
+ * One rule for "N photos" / "N members" everywhere a count is printed: the
+ * singular comes from its own key, everything else from the counted key.
+ * The join card used to have its own string that printed "1 members".
+ */
+function countLabel(n, kind) {
+  if (lang === 'ar') return pluralCount(n, kind);
+  const one = kind === 'photo' ? 'count.photoOne' : 'count.memberOne';
+  const many = kind === 'photo' ? 'count.photo' : 'count.member';
+  return Number(n) === 1 ? t(one) : t(many, { n: AR(n) });
+}
+
 function albumCard(album) {
   const meta = [
-    album.photo_count === 1 ? t('count.photoOne') : t('count.photo', { n: AR(album.photo_count) }),
-    album.member_count === 1 ? t('count.memberOne') : t('count.member', { n: AR(album.member_count) }),
+    countLabel(album.photo_count, 'photo'),
+    countLabel(album.member_count, 'member'),
   ];
   // the owner already shows inside the album; the card stays on two facts
 
@@ -286,20 +298,28 @@ function albumCard(album) {
 }
 
 /**
- * Arabic counts three ways: one, two, then the 3-10 plural, then the 11+ singular.
- * A single '{n} ألبوم' string cannot say all of that, so the label is built here.
+ * One count rule for every place a number is printed: albums, photos and members.
+ * Arabic agrees four ways (one, two, 3-10, 11+) and English only two, so the
+ * label is built here instead of in a single '{n} photos' string.
  */
 function pluralCount(n, kind) {
-  const one = kind === 'album' ? t('count.albumOne') : t('count.photoOne');
+  const count = Number(n) || 0;
+  const one = kind === 'album' ? t('count.albumOne') : kind === 'member' ? t('count.memberOne') : t('count.photoOne');
   if (lang === 'ar') {
-    const two = kind === 'album' ? 'ألبومان' : 'صورتان';
-    const few = kind === 'album' ? 'ألبومات' : 'صور';
-    const many = kind === 'album' ? 'ألبوماً' : 'صورةً';
-    if (n === 1) return one;
-    if (n === 2) return two;
-    return `${AR(n)} ${n >= 3 && n <= 10 ? few : many}`;
+    // Arabic agrees with the number four ways: singular, dual, the 3-10 plural,
+    // then the counted singular again from 11. Zero takes the plain singular.
+    const nouns = kind === 'album'
+      ? { zero: 'ألبوم', two: 'ألبومان', few: 'ألبومات', many: 'ألبوماً' }
+      : kind === 'member'
+        ? { zero: 'عضو', two: 'عضوان', few: 'أعضاء', many: 'عضواً' }
+        : { zero: 'صورة', two: 'صورتان', few: 'صور', many: 'صورةً' };
+    if (count === 1) return one;
+    if (count === 2) return nouns.two;
+    if (count === 0) return `${AR(0)} ${nouns.zero}`;
+    return `${AR(count)} ${count >= 3 && count <= 10 ? nouns.few : nouns.many}`;
   }
-  return n === 1 ? one : `${AR(n)} ${kind === 'album' ? 'albums' : 'photos'}`;
+  const plural = kind === 'album' ? 'albums' : kind === 'member' ? 'members' : 'photos';
+  return count === 1 ? one : `${AR(count)} ${plural}`;
 }
 
 function viewAlbums() {
@@ -400,9 +420,9 @@ function viewAlbum() {
           ${album.description ? `<p class="desc">${esc(album.description)}</p>` : ''}
           <div class="album-stats">
             ${memberAvatars(members)}
-            <span>${photos.length === 1 ? t('count.photoOne') : t('count.photo', { n: AR(photos.length) })}</span>
+            <span>${countLabel(photos.length, 'photo')}</span>
             <span class="sep">·</span>
-            <span>${members.length === 1 ? t('count.memberOne') : t('count.member', { n: AR(members.length) })}</span>
+            <span>${countLabel(members.length, 'member')}</span>
             <span class="sep">·</span>
             <span>${t('album.created', { when: timeAgo(album.created_at) })}</span>
           </div>
@@ -465,7 +485,7 @@ function sheetInvite() {
   const total = links.quota || 5;
   const remaining = links.remaining === null || links.remaining === undefined ? null : links.remaining;
   const days = links.expires_in_days || 7;
-  const countLabel = remaining === null
+  const quotaLabel = remaining === null
     ? ''
     : remaining === 1
       ? t('invite.leftOne', { total: AR(total) })
@@ -490,7 +510,7 @@ function sheetInvite() {
         ${icon('plus', 'sm')} ${t('invite.new')}
       </button>
       <p class="invite-count ${remaining === 0 ? 'is-full' : ''}">
-        ${remaining === 0 ? t('invite.quotaFull', { total: AR(total) }) : countLabel}
+        ${remaining === 0 ? t('invite.quotaFull', { total: AR(total) }) : quotaLabel}
       </p>
 
       <p class="section-label" style="margin:20px 0 4px">${t('invite.links')}</p>
@@ -1237,7 +1257,7 @@ function viewJoin() {
         <h1 class="join-name">${esc(join.album_name)}</h1>
         <p class="join-by">${t('join.by', { name: join.owner_name })}</p>
         <p class="join-meta">
-          ${t('join.photos', { n: AR(join.photo_count) })} · ${t('join.members', { n: AR(join.member_count) })}
+          ${countLabel(join.photo_count, 'photo')} · ${countLabel(join.member_count, 'member')}
         </p>
         ${state.user
           ? `<button class="btn btn-primary join-cta" data-action="join-accept">${t('join.cta')}</button>`
