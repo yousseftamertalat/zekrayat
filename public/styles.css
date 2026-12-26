@@ -1737,3 +1737,21 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
   .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 980px; margin: 0 auto; }
   .albums-head { max-width: 980px; margin: 0 auto; }
 }
+
+/* ---------------------------------------------------------------------------
+   Auth segmented control: the pill sizes to its label, not the other way
+   round. Arabic "حساب جديد" is longer than "دخول", so equal columns used to
+   squeeze the active label into the rounded end of its pill.
+   ------------------------------------------------------------------------- */
+.auth-body .segmented {
+  display: flex;
+  grid-auto-flow: initial;
+  grid-auto-columns: initial;
+}
+.auth-body .segmented button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 18px;
+  white-space: nowrap;
+  text-overflow: clip;
+}
