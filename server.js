@@ -16,12 +16,21 @@ const {
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_COOKIE = 'moments_sid';
-const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 12);
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 const MAX_FILES_PER_REQUEST = 10;
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 const app = express();
 app.disable('x-powered-by');
+
+// The schema is created once per process, on the first request, so the same
+// app works both as a long-running server and as a serverless function.
+let ready = null;
+function ensureReady() {
+  if (!ready) ready = init();
+  return ready;
+}
 app.use(express.json({ limit: '256kb' }));
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -67,6 +76,11 @@ function clearSessionCookie(res) {
   if (process.env.COOKIE_SECURE === 'true') parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
+
+app.use(wrap(async (req, res, next) => {
+  await ensureReady();
+  next();
+}));
 
 app.use(wrap(async (req, res, next) => {
   const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
@@ -421,7 +435,7 @@ app.get('*', (req, res, next) => {
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     const message = err.code === 'LIMIT_FILE_SIZE'
-      ? 'الصورة أكبر من ١٢ ميجا.'
+      ? `الصورة أكبر من ${MAX_UPLOAD_MB} ميجا.`
       : 'مش قادر أرفع الملفات دي.';
     return res.status(400).json({ error: message });
   }
@@ -429,13 +443,17 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'حصل خطأ عندنا، جرب تاني.' });
 });
 
-init()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`\n  ذكرياتنا شغالة على http://localhost:${PORT}\n`);
+module.exports = app;
+
+if (require.main === module) {
+  ensureReady()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`\n  ذكرياتنا شغالة على http://localhost:${PORT}\n`);
+      });
+    })
+    .catch((error) => {
+      console.error('failed to start', error);
+      process.exit(1);
     });
-  })
-  .catch((error) => {
-    console.error('failed to start', error);
-    process.exit(1);
-  });
+}

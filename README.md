@@ -94,18 +94,21 @@ photos(id, album_id, user_id, filename, original_name, mime_type, size, caption,
 
 ## Deploying
 
-The app needs Node, a start command, and a database it can reach over the network — nothing else. No disk, no object storage.
+The app keeps no state on the server — accounts, albums and the photos themselves all live in the database — so any host that can run Node works, and nothing needs a disk.
 
-1. Create a free database at [Turso](https://turso.tech) (`turso db create zekrayat`), then `turso db show zekrayat --url` and `turso db tokens create zekrayat`.
-2. Push this repo to GitHub.
-3. On [Render](https://render.com): **New → Web Service**, pick the repo, build `npm install`, start `npm start`, plan **Free**.
-4. Add `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `COOKIE_SECURE=true` as environment variables. `render.yaml` does the same thing if you prefer a Blueprint.
-
-Why this shape: Render's free web services have an ephemeral filesystem that is wiped on every redeploy *and* every time the service spins down after 15 minutes idle, and Render's free Postgres expires after 30 days. Keeping the data in Turso is the combination that stays free and keeps the photos.
+1. **Database.** Create a free Turso database: `turso db create zekrayat`, then `turso db show zekrayat --url` and `turso db tokens create zekrayat`.
+2. **Host.** Two shapes are included:
+   - **Vercel** — `vercel.json` and `api/index.js` wrap the same Express app as a serverless function:
+     ```bash
+     npx vercel deploy --prod
+     ```
+     Set `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `COOKIE_SECURE=true` and **`MAX_UPLOAD_MB=4`** (Vercel refuses request bodies over 4.5 MB, so the per-photo cap has to come down on that host).
+   - **Render** — `render.yaml` describes a free web service; add the same env vars, leaving `MAX_UPLOAD_MB` unset for the default 12 MB.
+3. **Local** stays as it was: `npm start` with no env vars at all.
 
 What a real deployment would still need (v1 keeps it simple on purpose):
 
-- **Thumbnails** — galleries currently download the full-size image; generating a 480px version at upload would make big albums much faster on a phone.
+- **Thumbnails** — galleries currently download the full-size image; a 480px version generated at upload would make big albums much faster on a phone.
 - **Email delivery** for invites, so a classmate actually gets a link instead of relying on you telling them to sign up with the same address.
 - **Backups** — `turso db shell zekrayat .dump` on a schedule, or Turso's point-in-time restore on a paid plan.
 - Rate limiting on signup and upload, password reset, and a migration tool once the schema starts changing.
