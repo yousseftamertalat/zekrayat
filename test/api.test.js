@@ -84,13 +84,11 @@ test('signup, album, invite, upload, gallery', async () => {
   assert.equal(created.res.status, 201);
   const albumId = created.body.album.id;
 
-  // invite someone who has no account yet
-  const invited = await json(`/api/albums/${albumId}/invite`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'friend@example.com' }),
-  });
-  assert.equal(invited.body.status, 'invited');
+  // an invitation is a link now, not an address
+  const madeLink = await json(`/api/albums/${albumId}/invite-links`, { method: 'POST' });
+  assert.equal(madeLink.res.status, 201);
+  const inviteToken = madeLink.body.link.token;
+  assert.equal(madeLink.body.remaining, 4);
 
   // upload a photo
   const form = new FormData();
@@ -121,18 +119,20 @@ test('signup, album, invite, upload, gallery', async () => {
   const asFriend = () => fetch(`${BASE}/api/albums`, { headers: { cookie: friendCookie } }).then((r) => r.json());
   const friendInvites = () => fetch(`${BASE}/api/invites`, { headers: { cookie: friendCookie } }).then((r) => r.json());
 
-  assert.equal((await asFriend()).albums.length, 0, 'no silent membership on signup');
-  const pending = await friendInvites();
-  assert.equal(pending.invites.length, 1);
-  assert.equal(pending.invites[0].album_name, 'دفعة 2026');
+  assert.equal((await asFriend()).albums.length, 0, 'signing up does not join anything on its own');
+  assert.equal((await friendInvites()).invites.length, 0, 'an address alone is not an invitation');
 
-  // accepting joins them
-  const accept = await fetch(`${BASE}/api/invites/${albumId}/accept`, { method: 'POST', headers: { cookie: friendCookie } });
+  // the link is what gets them in, once
+  const preview = await fetch(`${BASE}/api/join/${inviteToken}`).then((r) => r.json());
+  assert.equal(preview.album_name, 'دفعة 2026');
+  const accept = await fetch(`${BASE}/api/join/${inviteToken}`, { method: 'POST', headers: { cookie: friendCookie } });
   assert.equal(accept.status, 200);
   const afterAccept = await asFriend();
   assert.equal(afterAccept.albums.length, 1);
   assert.equal(afterAccept.albums[0].name, 'دفعة 2026');
-  assert.equal((await friendInvites()).invites.length, 0);
+
+  const secondTry = await fetch(`${BASE}/api/join/${inviteToken}`, { method: 'POST', headers: { cookie: friendCookie } });
+  assert.equal(secondTry.status, 410, 'a link works once');
 
   // declining leaves them out, and a declined invite never becomes a membership
   const second = await json('/api/auth/signup', {
@@ -141,21 +141,16 @@ test('signup, album, invite, upload, gallery', async () => {
     body: JSON.stringify({ name: 'Omar', email: 'omar@example.com', password: 'another-pass-2' }),
   });
   const omarCookie = second.res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  const inviteOmar = await json(`/api/albums/${albumId}/invite`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', cookie },
-    body: JSON.stringify({ email: 'omar@example.com' }),
-  });
-  assert.equal(inviteOmar.body.status, 'invited', 'inviting an existing account still just invites');
   const omarAlbumsBefore = await fetch(`${BASE}/api/albums`, { headers: { cookie: omarCookie } }).then((r) => r.json());
   assert.equal(omarAlbumsBefore.albums.length, 0);
 
-  const decline = await fetch(`${BASE}/api/invites/${albumId}/decline`, { method: 'POST', headers: { cookie: omarCookie } });
-  assert.equal(decline.status, 200);
+  // a link that is revoked before it is opened gets nobody in
+  const omarLink = await json(`/api/albums/${albumId}/invite-links`, { method: 'POST' });
+  await json(`/api/albums/${albumId}/invite-links/${omarLink.body.link.token}`, { method: 'DELETE' });
+  const omarTry = await fetch(`${BASE}/api/join/${omarLink.body.link.token}`, { method: 'POST', headers: { cookie: omarCookie } });
+  assert.equal(omarTry.status, 410);
   const omarAlbumsAfter = await fetch(`${BASE}/api/albums`, { headers: { cookie: omarCookie } }).then((r) => r.json());
-  assert.equal(omarAlbumsAfter.albums.length, 0, 'declined invite leaves no membership');
-  const omarInvites = await fetch(`${BASE}/api/invites`, { headers: { cookie: omarCookie } }).then((r) => r.json());
-  assert.equal(omarInvites.invites.length, 0);
+  assert.equal(omarAlbumsAfter.albums.length, 0, 'a dead link leaves no membership');
 });
 
 test('logged-out requests are rejected', async () => {

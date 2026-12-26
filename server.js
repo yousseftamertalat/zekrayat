@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const crypto = require('node:crypto');
 const express = require('express');
 const multer = require('multer');
 
@@ -27,6 +28,8 @@ const ALBUM_MAX_PHOTOS = Number(process.env.ALBUM_MAX_PHOTOS || 500);
 const ALBUM_MAX_BYTES = Number(process.env.ALBUM_MAX_BYTES || 1500 * 1024 * 1024);
 const USER_MAX_PHOTOS = Number(process.env.USER_MAX_PHOTOS || 2000);
 const USER_MAX_BYTES = Number(process.env.USER_MAX_BYTES || 4000 * 1024 * 1024);
+const INVITE_LINK_DAYS = Number(process.env.INVITE_LINK_DAYS || 7);
+const INVITE_LINKS_PER_MEMBER = Number(process.env.INVITE_LINKS_PER_MEMBER || 5);
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 const app = express();
@@ -377,32 +380,139 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
   });
 }));
 
-app.post('/api/albums/:id/invite', requireUser, wrap(async (req, res) => {
+/* ------------------------------------------------------------- invite links */
+
+const liveLinkWhere = 'album_id = ? AND created_by = ? AND used_by IS NULL AND revoked_at IS NULL AND expires_at > ?';
+
+function linkUrl(req, token) {
+  return `${req.protocol}://${req.get('host')}/join/${token}`;
+}
+
+function shapeLink(req, row) {
+  return { token: row.token, url: linkUrl(req, row.token), expires_at: row.expires_at };
+}
+
+app.get('/api/albums/:id/invite-links', requireUser, wrap(async (req, res) => {
   const album = await loadAlbum(req, res);
   if (!album) return;
 
-  const email = String(req.body?.email ?? '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) {
-    return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', code: 'EMAIL_INVALID', field: 'email' });
-  }
-
-  const invitee = await get('SELECT id, name FROM users WHERE email = ?', [email]);
-  if (invitee && (await membership(album.id, Number(invitee.id)))) {
-    // Already in the album. The answer has to look exactly like a fresh
-    // invitation, or the form becomes a way to test who has an account.
-    return res.json({ status: 'invited', email });
-  }
-
-  // Always a pending invitation, never a silent membership — even for someone
-  // who already has an account. They accept or decline it themselves.
-  await run(
-    `INSERT INTO invites (album_id, email, invited_by, created_at, status)
-     VALUES (?, ?, ?, ?, 'pending')
-     ON CONFLICT(album_id, email) DO UPDATE SET
-       status = 'pending', created_at = excluded.created_at, invited_by = excluded.invited_by, responded_at = NULL`,
-    [album.id, email, req.user.id, now()],
+  const rows = await all(
+    `SELECT token, expires_at FROM invite_links WHERE ${liveLinkWhere} ORDER BY created_at DESC`,
+    [album.id, req.user.id, now()],
   );
-  res.json({ status: 'invited', email });
+  res.json({
+    links: rows.map((row) => shapeLink(req, row)),
+    quota: INVITE_LINKS_PER_MEMBER,
+    remaining: Math.max(0, INVITE_LINKS_PER_MEMBER - rows.length),
+    expires_in_days: INVITE_LINK_DAYS,
+  });
+}));
+
+app.post('/api/albums/:id/invite-links', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+
+  const live = await get(`SELECT COUNT(*) AS n FROM invite_links WHERE ${liveLinkWhere}`, [album.id, req.user.id, now()]);
+  const used = Number(live.n);
+  if (used >= INVITE_LINKS_PER_MEMBER) {
+    return res.status(429).json({
+      error: `معاك ${INVITE_LINKS_PER_MEMBER} لينكات شغالة خلاص. الغي واحد أو استنى واحد يتستخدم.`,
+      code: 'INVITE_QUOTA',
+      remaining: 0,
+    });
+  }
+
+  const token = crypto.randomBytes(24).toString('base64url');
+  const expiresAt = new Date(Date.now() + INVITE_LINK_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  await run(
+    'INSERT INTO invite_links (token, album_id, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
+    [token, album.id, req.user.id, now(), expiresAt],
+  );
+
+  res.status(201).json({
+    link: shapeLink(req, { token, expires_at: expiresAt }),
+    quota: INVITE_LINKS_PER_MEMBER,
+    remaining: Math.max(0, INVITE_LINKS_PER_MEMBER - used - 1),
+    expires_in_days: INVITE_LINK_DAYS,
+  });
+}));
+
+app.delete('/api/albums/:id/invite-links/:token', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+
+  const row = await get('SELECT token, created_by, used_by FROM invite_links WHERE token = ? AND album_id = ?', [
+    String(req.params.token),
+    album.id,
+  ]);
+  // The person who minted it, or whoever runs the album.
+  if (!row || (Number(row.created_by) !== req.user.id && album.owner_id !== req.user.id)) {
+    return res.status(404).json({ error: 'اللينك مش موجود.', code: 'INVITE_NOT_FOUND' });
+  }
+  if (row.used_by) return res.status(409).json({ error: 'اللينك ده اتستخدم خلاص.', code: 'INVITE_USED' });
+
+  await run('UPDATE invite_links SET revoked_at = ? WHERE token = ? AND revoked_at IS NULL', [now(), row.token]);
+  res.json({ ok: true });
+}));
+
+/* Opening a link: the album it leads to, so the person can see what they are
+   joining before they commit. No account needed to look, since the token is
+   the only thing that gets you this far. */
+app.get('/api/join/:token', wrap(async (req, res) => {
+  const row = await get(
+    `SELECT l.token, l.album_id, l.expires_at, l.used_by, l.revoked_at,
+            a.name AS album_name, u.name AS owner_name,
+            (SELECT COUNT(*) FROM photos p WHERE p.album_id = l.album_id) AS photo_count,
+            (SELECT COUNT(*) FROM album_members m WHERE m.album_id = l.album_id) AS member_count
+     FROM invite_links l
+     JOIN albums a ON a.id = l.album_id
+     JOIN users u ON u.id = a.owner_id
+     WHERE l.token = ?`,
+    [String(req.params.token)],
+  );
+
+  if (!row) return res.status(404).json({ valid: false, code: 'INVITE_NOT_FOUND' });
+  if (row.revoked_at) return res.status(410).json({ valid: false, code: 'INVITE_REVOKED' });
+  if (row.used_by) return res.status(410).json({ valid: false, code: 'INVITE_USED' });
+  if (new Date(row.expires_at).getTime() < Date.now()) return res.status(410).json({ valid: false, code: 'INVITE_EXPIRED' });
+
+  res.json({
+    valid: true,
+    album_id: Number(row.album_id),
+    album_name: row.album_name,
+    owner_name: row.owner_name,
+    photo_count: Number(row.photo_count),
+    member_count: Number(row.member_count),
+    expires_at: row.expires_at,
+  });
+}));
+
+app.post('/api/join/:token', requireUser, wrap(async (req, res) => {
+  const token = String(req.params.token);
+  const row = await get('SELECT token, album_id, expires_at, used_by, revoked_at FROM invite_links WHERE token = ?', [token]);
+  if (!row) return res.status(404).json({ error: 'اللينك مش موجود.', code: 'INVITE_NOT_FOUND' });
+  if (row.revoked_at) return res.status(410).json({ error: 'اللينك ده اتلغى.', code: 'INVITE_REVOKED' });
+  if (row.used_by) return res.status(410).json({ error: 'اللينك ده اتستخدم خلاص.', code: 'INVITE_USED' });
+  if (new Date(row.expires_at).getTime() < Date.now()) {
+    return res.status(410).json({ error: 'اللينك ده انتهت صلاحيته.', code: 'INVITE_EXPIRED' });
+  }
+
+  // One claim, one winner: the update only lands while the link is still unused,
+  // so two people racing the same link cannot both get in.
+  const claim = await run(
+    'UPDATE invite_links SET used_by = ?, used_at = ? WHERE token = ? AND used_by IS NULL AND revoked_at IS NULL AND expires_at > ?',
+    [req.user.id, now(), token, now()],
+  );
+  if (Number(claim.rowsAffected) !== 1) {
+    return res.status(410).json({ error: 'اللينك ده اتستخدم خلاص.', code: 'INVITE_USED' });
+  }
+
+  await run(
+    'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+    [Number(row.album_id), req.user.id, 'member', now()],
+  );
+
+  res.json({ ok: true, album_id: Number(row.album_id) });
 }));
 
 /* -------------------------------------------------------------- invitations */

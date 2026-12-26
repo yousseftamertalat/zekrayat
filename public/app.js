@@ -95,6 +95,7 @@ const ICONS = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
   share: '<path d="M12 15V3"/><path d="m8 7 4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
+  link: '<path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1-1"/>',
 };
 
 function icon(name, cls = '') {
@@ -124,6 +125,8 @@ async function api(path, options = {}) {
   if (!res.ok) {
     const error = new Error(serverMessage(data));
     error.status = res.status;
+    // the code is what lets a caller tell "used" from "expired" from "gone"
+    error.code = (data && data.code) || null;
     throw error;
   }
   return data;
@@ -442,7 +445,17 @@ function sheetNewAlbum() {
 }
 
 function sheetInvite() {
-  const { members = [], invites = [] } = state.album || {};
+  const { members = [] } = state.album || {};
+  const links = state.links || { links: [], remaining: null, quota: 5, expires_in_days: 7 };
+  const total = links.quota || 5;
+  const remaining = links.remaining === null || links.remaining === undefined ? null : links.remaining;
+  const days = links.expires_in_days || 7;
+  const countLabel = remaining === null
+    ? ''
+    : remaining === 1
+      ? t('invite.leftOne', { total: AR(total) })
+      : t('invite.left', { n: AR(remaining), total: AR(total) });
+
   return `
     <div class="scrim" data-action="close-sheet"></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('sheet.invite.title')}">
@@ -452,19 +465,33 @@ function sheetInvite() {
         <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
       <p class="sheet-sub">${t('sheet.invite.sub')}</p>
-      <form id="invite-form">
-        <div class="field">
-          <label for="invite-email">${t('field.inviteEmail')}</label>
-          <input id="invite-email" name="email" type="email" dir="ltr" placeholder="friend@example.com" autocomplete="off" />
-        </div>
-        <div class="form-error" id="invite-error"></div>
-        <div class="sheet-actions">
-          <button class="btn btn-primary" type="submit">${t('action.sendInvite')}</button>
-          <button class="btn btn-quiet" type="button" data-action="close-sheet">${t('action.cancel')}</button>
-        </div>
-      </form>
 
-      ${members.length || invites.length ? `
+      <div class="invite-meta">
+        <span class="invite-rule">${icon('link', 'sm')} ${t('invite.singleUse')}</span>
+        <span class="invite-days">${t('invite.expires', { days: AR(days) })}</span>
+      </div>
+
+      <button class="btn btn-primary invite-make" data-action="new-invite-link" ${remaining === 0 ? 'disabled' : ''}>
+        ${icon('plus', 'sm')} ${t('invite.new')}
+      </button>
+      <p class="invite-count ${remaining === 0 ? 'is-full' : ''}">
+        ${remaining === 0 ? t('invite.quotaFull', { total: AR(total) }) : countLabel}
+      </p>
+
+      <p class="section-label" style="margin:20px 0 4px">${t('invite.links')}</p>
+      ${links.links.length ? `
+        <div class="link-list">
+          ${links.links.map((link) => `
+            <div class="link-row">
+              <span class="link-url" dir="ltr">${esc(link.url.replace(/^https?:\/\//, ''))}</span>
+              <button class="btn btn-quiet sm" data-action="copy-link" data-url="${esc(link.url)}">${t('invite.copy')}</button>
+              <button class="btn-icon sm" data-action="revoke-link" data-token="${esc(link.token)}" aria-label="${t('invite.revoke')}">${icon('trash', 'sm')}</button>
+            </div>
+          `).join('')}
+        </div>
+      ` : `<p class="invite-empty">${t('invite.none')}</p>`}
+
+      ${members.length ? `
         <p class="section-label" style="margin:22px 0 4px">${t('sheet.invite.inAlbum')}</p>
         <div class="member-list">
           ${members.map((m) => `
@@ -475,16 +502,6 @@ function sheetInvite() {
                 ${m.email ? `<div class="sub" dir="ltr">${esc(m.email)}</div>` : ''}
               </div>
               ${m.role === 'owner' ? `<span class="tag">${t('tag.owner')}</span>` : ''}
-            </div>
-          `).join('')}
-          ${invites.map((i) => `
-            <div class="member-row">
-              <span class="avatar outline">${icon('mail', 'sm')}</span>
-              <div class="info">
-                <div class="name" dir="ltr">${esc(i.email)}</div>
-                <div class="sub">${t('member.waiting')}</div>
-              </div>
-              <span class="tag pending">${t('tag.pending')}</span>
             </div>
           `).join('')}
         </div>
@@ -815,6 +832,25 @@ function lightbox() {
 
 /* ---------------------------------------------------------------- render */
 
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    document.body.removeChild(area);
+    return ok;
+  }
+}
+
 /** Photos were cached for offline viewing; they belong to the account that
     cached them, so logging out drops them. */
 async function clearCachedMedia() {
@@ -832,6 +868,10 @@ async function clearCachedMedia() {
 }
 
 function renderApp() {
+  if (state.view === 'join') {
+    root.innerHTML = viewJoin();
+    return;
+  }
   if (state.view === 'auth' || !state.user) {
     root.innerHTML = viewAuth();
   } else {
@@ -902,6 +942,15 @@ async function loadInvites() {
   }
 }
 
+async function loadInviteLinks() {
+  if (!state.album) return;
+  try {
+    state.links = await api(`/api/albums/${state.album.album.id}/invite-links`);
+  } catch {
+    state.links = { links: [], remaining: 0, quota: 5, expires_in_days: 7 };
+  }
+}
+
 async function loadAlbums() {
   const { albums } = await api('/api/albums');
   state.albums = albums;
@@ -919,6 +968,15 @@ async function loadAlbum(id) {
 async function route() {
   const hash = location.hash.replace(/^#/, '');
   const match = hash.match(/^\/albums\/(\d+)$/);
+
+  // /join/<token> is a real path, so the link works when it is pasted anywhere.
+  const join = location.pathname.match(/^\/join\/([A-Za-z0-9_-]{16,64})\/?$/);
+  if (join) {
+    await loadJoin(join[1]);
+    state.view = 'join';
+    render();
+    return;
+  }
 
   if (!state.user) {
     state.view = 'auth';
@@ -975,6 +1033,69 @@ async function boot() {
         renderOverlay();
       }
     }, 900);
+  }
+}
+
+
+/* ------------------------------------------------------- joining by a link */
+
+function viewJoin() {
+  const join = state.join || { loading: true };
+  const mark = '<img class="join-mark" src="/icons/logo-mark.png" alt="" width="88" height="88" />';
+
+  if (join.loading) {
+    return `
+      <main class="main"><div class="shell join-screen">
+        ${mark}
+        <div class="join-card"><span class="spinner"></span></div>
+      </div></main>
+    `;
+  }
+
+  if (!join.valid) {
+    const reason = {
+      INVITE_USED: t('join.dead.used'),
+      INVITE_REVOKED: t('join.dead.revoked'),
+      INVITE_EXPIRED: t('join.dead.expired'),
+    }[join.code] || t('join.dead.missing');
+    return `
+      <main class="main"><div class="shell join-screen">
+        ${mark}
+        <div class="join-card">
+          <p class="eyebrow">${t('join.dead.title')}</p>
+          <p class="join-sub">${esc(reason)}</p>
+          <a class="btn btn-outline" href="/#/">${t('app.name')}</a>
+        </div>
+      </div></main>
+    `;
+  }
+
+  return `
+    <main class="main"><div class="shell join-screen">
+      ${mark}
+      <div class="join-card">
+        <p class="eyebrow">${t('join.title')}</p>
+        <h1 class="join-name">${esc(join.album_name)}</h1>
+        <p class="join-by">${t('join.by', { name: join.owner_name })}</p>
+        <p class="join-meta">
+          ${t('join.photos', { n: AR(join.photo_count) })} · ${t('join.members', { n: AR(join.member_count) })}
+        </p>
+        ${state.user
+          ? `<button class="btn btn-primary join-cta" data-action="join-accept">${t('join.cta')}</button>`
+          : `<button class="btn btn-primary join-cta" data-action="join-auth">${t('join.needAccount')}</button>`}
+      </div>
+    </div></main>
+  `;
+}
+
+async function loadJoin(token) {
+  state.joinToken = token;
+  state.join = { loading: true };
+  try {
+    const preview = await api(`/api/join/${encodeURIComponent(token)}`);
+    state.join = preview;
+  } catch (error) {
+    state.join = { valid: false, code: error.code || 'INVITE_NOT_FOUND' };
   }
 }
 
@@ -1216,7 +1337,74 @@ document.addEventListener('click', async (event) => {
 
     case 'invite':
       state.sheet = { type: 'invite' };
+      state.links = null;
       renderOverlay();
+      await loadInviteLinks();
+      renderOverlay();
+      return;
+
+    case 'new-invite-link': {
+      const albumId = state.album.album.id;
+      try {
+        const made = await api(`/api/albums/${albumId}/invite-links`, { method: 'POST' });
+        state.links = {
+          links: [made.link, ...((state.links && state.links.links) || [])],
+          remaining: made.remaining,
+          quota: made.quota,
+          expires_in_days: made.expires_in_days,
+        };
+        renderOverlay();
+        await copyText(made.link.url);
+        toast(t('invite.copied'));
+      } catch (error) {
+        toast(error.message);
+        await loadInviteLinks();
+        renderOverlay();
+      }
+      return;
+    }
+
+    case 'copy-link':
+      await copyText(target.dataset.url);
+      toast(t('invite.copied'));
+      return;
+
+    case 'revoke-link': {
+      const albumId = state.album.album.id;
+      try {
+        await api(`/api/albums/${albumId}/invite-links/${encodeURIComponent(target.dataset.token)}`, { method: 'DELETE' });
+        await loadInviteLinks();
+        renderOverlay();
+        toast(t('invite.revoked'));
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
+
+    case 'join-accept': {
+      const token = state.joinToken;
+      try {
+        const joined = await api(`/api/join/${encodeURIComponent(token)}`, { method: 'POST' });
+        sessionStorage.removeItem('zk.join');
+        state.view = 'album';
+        await loadAlbums();
+        await loadAlbum(joined.album_id);
+        history.replaceState(null, '', `/#/albums/${joined.album_id}`);
+        toast(t('toast.albumReady'));
+      } catch (error) {
+        state.join = { valid: false, code: error.code || 'INVITE_NOT_FOUND' };
+        render();
+      }
+      return;
+    }
+
+    case 'join-auth':
+      sessionStorage.setItem('zk.join', state.joinToken);
+      state.authMode = 'login';
+      state.view = 'auth';
+      history.replaceState(null, '', '/#/');
+      render();
       return;
 
     case 'upload':
@@ -1384,6 +1572,12 @@ document.addEventListener('submit', async (event) => {
       state.user = result.user;
       await loadInvites();
       await loadAlbums();
+      const pendingJoin = sessionStorage.getItem('zk.join');
+      if (pendingJoin) {
+        sessionStorage.removeItem('zk.join');
+        location.href = `/join/${pendingJoin}`;
+        return;
+      }
       if (!localStorage.getItem(`zk.welcome.${state.user.id}`)) {
         state.welcome = true;
         showWelcome();

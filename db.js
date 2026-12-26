@@ -136,6 +136,24 @@ async function init() {
     )
   `);
   await client.execute('CREATE INDEX IF NOT EXISTS auth_throttle_last ON auth_throttle(last_at)');
+
+  // Invitations are links, not addresses. A member mints a token, hands the
+  // link over however they like, and the token is the only authority: single
+  // use, expiring, revocable, and worthless to anyone who pre-registers an
+  // address they do not own.
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS invite_links (
+      token      TEXT PRIMARY KEY,
+      album_id   INTEGER NOT NULL,
+      created_by INTEGER NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_by    INTEGER,
+      used_at    TEXT,
+      revoked_at TEXT
+    )
+  `);
+  await client.execute('CREATE INDEX IF NOT EXISTS invite_links_album ON invite_links(album_id, created_by)');
 }
 
 module.exports = { client, all, get, run, init, DATA_DIR, isRemote, url };

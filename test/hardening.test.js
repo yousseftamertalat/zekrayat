@@ -125,32 +125,33 @@ test('one person cannot touch another person\'s album', async () => {
   assert.equal((await call(`/api/albums/${albumId}`, { who: 'Alice' })).status, 200);
 });
 
-test('an invitation reveals nothing about who has an account', async () => {
+test('an address alone never gets anyone in, and a link says nothing about accounts', async () => {
   const created = await call('/api/albums', { method: 'POST', body: { name: 'Second album' }, who: 'Alice' });
   const albumId = (await created.json()).album.id;
 
-  const known = await call(`/api/albums/${albumId}/invite`, { method: 'POST', body: { email: 'bob@example.com' }, who: 'Alice' });
-  const unknown = await call(`/api/albums/${albumId}/invite`, { method: 'POST', body: { email: 'nobody-at-all@example.com' }, who: 'Alice' });
+  // There is no endpoint that takes an address any more: the link is the whole
+  // mechanism, so pre-registering somebody's address buys an attacker nothing.
+  const byAddress = await call(`/api/albums/${albumId}/invite`, { method: 'POST', body: { email: 'bob@example.com' }, who: 'Alice' });
+  assert.equal(byAddress.status, 404, 'the address-based invite endpoint is gone');
 
-  assert.equal(known.status, unknown.status);
-  const a = await known.json();
-  const b = await unknown.json();
-  assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort());
-  assert.equal(a.status, b.status);
-  assert.equal(a.name, undefined, 'no name should come back for a registered address');
-  assert.equal(b.name, undefined);
-  // the only thing that may differ is the address that was typed
-  assert.equal(a.email, 'bob@example.com');
-  assert.equal(b.email, 'nobody-at-all@example.com');
+  const made = await call(`/api/albums/${albumId}/invite-links`, { method: 'POST', who: 'Alice' });
+  assert.equal(made.status, 201);
+  const { link } = await made.json();
+  const preview = await (await call(`/api/join/${link.token}`)).json();
+  assert.equal(preview.valid, true);
+  assert.equal(preview.album_name, 'Second album');
+  assert.equal(preview.owner_name, 'Alice');
+  assert.equal('email' in preview, false, 'a link must not tell you who has an account');
 });
 
 test('member emails belong to the owner, not to every member', async () => {
   const created = await call('/api/albums', { method: 'POST', body: { name: 'Shared album' }, who: 'Alice' });
   const albumId = (await created.json()).album.id;
-  await call(`/api/albums/${albumId}/invite`, { method: 'POST', body: { email: 'bob@example.com' }, who: 'Alice' });
+  const made = await call(`/api/albums/${albumId}/invite-links`, { method: 'POST', who: 'Alice' });
+  const { link } = await made.json();
 
-  // Bob accepts
-  assert.equal((await call(`/api/invites/${albumId}/accept`, { method: 'POST', who: 'Bob' })).status, 200);
+  // Bob joins with the link
+  assert.equal((await call(`/api/join/${link.token}`, { method: 'POST', who: 'Bob' })).status, 200);
 
   const asOwner = await (await call(`/api/albums/${albumId}`, { who: 'Alice' })).json();
   assert.ok(asOwner.members.every((m) => typeof m.email === 'string'));

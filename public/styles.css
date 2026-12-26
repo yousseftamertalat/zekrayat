@@ -1755,3 +1755,94 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
   white-space: nowrap;
   text-overflow: clip;
 }
+
+/* ---------------------------------------------------------- invite links */
+
+.invite-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 2px 0 14px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.invite-rule { display: inline-flex; align-items: center; gap: 7px; }
+.invite-rule .icon { width: 15px; height: 15px; opacity: 0.75; }
+.invite-days { color: var(--text-3); }
+.invite-days::before { content: "·"; margin-inline-end: 8px; }
+
+.invite-make { width: 100%; }
+.invite-make[disabled] { opacity: 0.45; }
+
+.invite-count {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.invite-count.is-full { color: var(--warn, #e0a35c); }
+
+.link-list { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+
+.link-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+html[dir='rtl'] .link-row { padding: 9px 12px 9px 10px; }
+
+.link-url {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+  color: var(--text-2);
+  direction: ltr;
+  text-align: start;
+}
+.link-row .btn { flex: none; }
+
+.invite-empty {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 13.5px;
+}
+
+/* ------------------------------------------------------- the join screen */
+
+.join-screen {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 28px var(--p-gutter) 40px;
+  text-align: center;
+}
+.join-mark { width: 88px; height: 88px; border-radius: 24px; }
+.join-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 26px 22px 24px;
+  border-radius: 26px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg, 0 24px 60px -32px rgba(30, 16, 60, 0.5));
+}
+.join-name { margin: 6px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
+.join-by { margin: 0; color: var(--text-2); font-size: 15px; }
+.join-meta { margin: 12px 0 20px; color: var(--text-3); font-size: 13.5px; }
+.join-sub { margin: 10px 0 20px; color: var(--text-2); font-size: 14.5px; line-height: 1.7; }
+.join-cta { width: 100%; }
+.join-card .btn { text-decoration: none; }
