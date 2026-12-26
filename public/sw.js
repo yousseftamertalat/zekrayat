@@ -6,13 +6,15 @@
    Bump VERSION on a release that changes the shell files.
    ========================================================================== */
 
-const VERSION = 'v4';
+const VERSION = 'v5';
 const SHELL_CACHE = `zekrayat-shell-${VERSION}`;
 const MEDIA_CACHE = `zekrayat-media-${VERSION}`;
 
 const SHELL = [
   '/',
   '/styles.css',
+  '/fonts.css',
+  '/theme-boot.js',
   '/i18n.js',
   '/app.js',
   '/manifest.webmanifest',

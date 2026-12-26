@@ -6,22 +6,7 @@
   <meta name="theme-color" content="#0a0818" />
   <title>ذكرياتنا</title>
   <meta name="description" content="ألبومات صور مشتركة بين الأصحاب والزمايل: كل واحد بحسابه، وكل الصور والذكريات في مكان واحد." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script>
-    // paint the right theme and direction before the first frame
-    (function () {
-      var lang = localStorage.getItem('zk.lang') || ((navigator.language || 'ar').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en');
-      var pref = localStorage.getItem('zk.theme') || 'system';
-      var dark = pref === 'dark' || (pref === 'system' && !window.matchMedia('(prefers-color-scheme: light)').matches);
-      var root = document.documentElement;
-      root.lang = lang;
-      root.dir = lang === 'ar' ? 'rtl' : 'ltr';
-      root.dataset.theme = dark ? 'dark' : 'light';
-      root.dataset.themePref = pref;
-    })();
-  </script>
+  <script src="/theme-boot.js"></script>
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/fonts.css" />
   <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />

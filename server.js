@@ -38,9 +38,40 @@ function ensureReady() {
   return ready;
 }
 app.use(express.json({ limit: '256kb' }));
+
+/* ------------------------------------------------------------------ headers */
+
+// A strict policy, written out once so every response carries it. Nothing is
+// loaded from anywhere but this origin: no inline scripts (theme-boot.js is a
+// file), no third-party fonts, no framing, no form posts anywhere else.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 app.use((req, res, next) => {
+  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader(
+    'Permissions-Policy',
+    'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()',
+  );
+  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'private, no-store');
   next();
 });
 
@@ -65,7 +96,9 @@ function parseCookies(header = '') {
   return jar;
 }
 
-function setSessionCookie(res, token) {
+const isSecure = (req) => req.secure || process.env.COOKIE_SECURE === 'true';
+
+function setSessionCookie(req, res, token) {
   const parts = [
     `${SESSION_COOKIE}=${token}`,
     'Path=/',
@@ -73,13 +106,13 @@ function setSessionCookie(res, token) {
     'SameSite=Lax',
     `Max-Age=${SESSION_DAYS * 24 * 60 * 60}`,
   ];
-  if (process.env.COOKIE_SECURE === 'true') parts.push('Secure');
+  if (isSecure(req)) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function clearSessionCookie(res) {
+function clearSessionCookie(req, res) {
   const parts = [`${SESSION_COOKIE}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-  if (process.env.COOKIE_SECURE === 'true') parts.push('Secure');
+  if (isSecure(req)) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
@@ -149,7 +182,7 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
   // Invitations stay pending: the invited person accepts or declines them in the app.
   const waiting = await get("SELECT COUNT(*) AS n FROM invites WHERE email = ? AND status = 'pending'", [email]);
 
-  setSessionCookie(res, await createSession(userId));
+  setSessionCookie(req, res, await createSession(userId));
   res.status(201).json({
     user: { id: userId, name, email, avatar_url: null },
     pendingInvites: Number(waiting.n),
@@ -177,7 +210,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     if (needsRehash(user.password_hash)) {
       await run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), Number(user.id)]);
     }
-    setSessionCookie(res, await createSession(Number(user.id)));
+    setSessionCookie(req, res, await createSession(Number(user.id)));
     return res.json({
       user: {
         id: Number(user.id),
@@ -206,7 +239,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 
 app.post('/api/auth/logout', wrap(async (req, res) => {
   await destroySession(req.sessionToken);
-  clearSessionCookie(res);
+  clearSessionCookie(req, res);
   res.json({ ok: true });
 }));
 
