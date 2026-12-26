@@ -1036,6 +1036,17 @@ function renderOverlay() {
   }
   overlay.innerHTML = parts.join('');
 
+  // A sheet's head sits outside its scroll port: wrap everything after the head
+  // in a scrolling body, in one place, so no sheet can be built the other way.
+  overlay.querySelectorAll('.sheet').forEach((sheet) => {
+    const head = sheet.querySelector(':scope > .sheet-head');
+    if (!head || sheet.querySelector(':scope > .sheet-body')) return;
+    const body = document.createElement('div');
+    body.className = 'sheet-body';
+    while (head.nextSibling) body.appendChild(head.nextSibling);
+    sheet.appendChild(body);
+  });
+
   const open = Boolean(state.lightbox || state.sheet);
   document.body.style.overflow = open ? 'hidden' : '';
 

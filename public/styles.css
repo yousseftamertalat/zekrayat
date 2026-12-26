@@ -573,7 +573,12 @@ img { display: block; max-width: 100%; }
   max-width: 560px;
   max-height: min(92vh, 92dvh);
   overscroll-behavior: contain;
-  overflow-y: auto;
+  /* the head is outside the scroll port, so no theme can slice a control across
+     the heading - the light one did, where the glass was translucent enough to
+     show the chip through the band's edge */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: var(--surface);
   border-top: 1px solid var(--line-strong);
   border-radius: var(--r-l) var(--r-l) 0 0;
@@ -611,11 +616,16 @@ img { display: block; max-width: 100%; }
    came next: at a 420px viewport the install prompt sat across the sheet title.
    The heading is pinned instead - content slides beneath it, never over it - and
    the scroll port pads for it so a focused field lands below the pinned head. */
-.sheet { scroll-padding-top: 58px; }
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 12px;
+}
 
 .sheet-head {
-  position: sticky;
-  inset-block-start: calc(-1 * 10px);
+  position: relative;
   z-index: 3;
   display: flex;
   align-items: center;
@@ -670,7 +680,9 @@ img { display: block; max-width: 100%; }
 }
 .install-copy { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .install-copy strong { font-size: var(--t-body); font-weight: 700; }
-.install-copy span { font-size: var(--t-micro); color: var(--text-3); line-height: 1.55; }
+/* the supporting line was --text-3, which measures 4.31:1 against the prompt's
+   own background in the dark theme - under AA for 11px. --text-2 clears it. */
+.install-copy span { font-size: var(--t-micro); color: var(--text-2); line-height: 1.55; }
 
 /* offline state */
 .offline-bar {
@@ -2314,4 +2326,7 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 
 /* the same on the sign-in stage */
 .charhero.cover-depth { overflow: visible; }
-.charhero.cover-depth img.char { height: 122%; }
+/* The asset carries 22% of transparent height above the hair, so 122% of the
+   card still left the head fully inside it. At 134% the hair crosses the card's
+   top edge while the eyes and chin stay well inside the frame. */
+.charhero.cover-depth img.char { height: 134%; }
