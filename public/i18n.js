@@ -56,6 +56,8 @@ const I18N = {
     'albums.new': 'ألبوم جديد',
 
     /* counts */
+    'count.albumOne': 'ألبوم واحد',
+    'count.album': '{n} ألبوم',
     'count.photoOne': 'صورة واحدة',
     'count.photo': '{n} صورة',
     'count.memberOne': 'عضو واحد',
@@ -216,6 +218,8 @@ const I18N = {
     'albums.new': 'New album',
 
     /* counts */
+    'count.albumOne': '1 album',
+    'count.album': '{n} albums',
     'count.photoOne': '1 photo',
     'count.photo': '{n} photos',
     'count.memberOne': '1 member',

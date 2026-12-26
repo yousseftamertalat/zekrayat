@@ -251,7 +251,7 @@ function viewAlbums() {
           <div class="titles">
             <h1 class="page-title">${t('albums.title')}</h1>
             <p class="page-sub">${albums.length
-              ? t('albums.summary', { albums: AR(albums.length), photos: AR(photos) })
+              ? `${albums.length === 1 ? t('count.albumOne') : t('count.album', { n: AR(albums.length) })} · ${photos === 1 ? t('count.photoOne') : t('count.photo', { n: AR(photos) })}`
               : t('albums.empty')}</p>
           </div>
         </header>
