@@ -107,6 +107,15 @@ async function cacheFirst(request, cacheName) {
   return response;
 }
 
+// Logging out drops the photos that were cached for offline viewing: they
+// belong to the account that cached them, not to the device.
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (data && data.type === 'clear-media') {
+    event.waitUntil(caches.delete(MEDIA_CACHE));
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;

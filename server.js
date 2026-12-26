@@ -5,6 +5,7 @@ const express = require('express');
 const multer = require('multer');
 
 const { all, get, run, init } = require('./db');
+const images = require('./images');
 const {
   hashPassword,
   verifyPassword,
@@ -22,6 +23,10 @@ const SESSION_COOKIE = 'moments_sid';
 const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 12);
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 const MAX_FILES_PER_REQUEST = 10;
+const ALBUM_MAX_PHOTOS = Number(process.env.ALBUM_MAX_PHOTOS || 500);
+const ALBUM_MAX_BYTES = Number(process.env.ALBUM_MAX_BYTES || 1500 * 1024 * 1024);
+const USER_MAX_PHOTOS = Number(process.env.USER_MAX_PHOTOS || 2000);
+const USER_MAX_BYTES = Number(process.env.USER_MAX_BYTES || 4000 * 1024 * 1024);
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 const app = express();
@@ -281,8 +286,10 @@ async function loadAlbum(req, res) {
     res.status(404).json({ error: 'الألبوم مش موجود.', code: 'ALBUM_NOT_FOUND' });
     return null;
   }
+  // Same answer whether the album does not exist or simply is not theirs: an
+  // id must not be a way to ask "does this album exist".
   if (!(await membership(Number(row.id), req.user.id))) {
-    res.status(403).json({ error: 'مش عضو في الألبوم ده.', code: 'NOT_MEMBER' });
+    res.status(404).json({ error: 'الألبوم مش موجود.', code: 'ALBUM_NOT_FOUND' });
     return null;
   }
   return shapeAlbum(row);
@@ -349,7 +356,8 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
     members: members.map((m) => ({
       id: Number(m.id),
       name: m.name,
-      email: m.email,
+      // An address belongs to its owner and to whoever runs the album.
+      email: album.owner_id === req.user.id ? m.email : undefined,
       role: m.role,
       joined_at: m.joined_at,
       avatar_url: m.avatar_updated_at ? `/api/users/${Number(m.id)}/avatar?v=${encodeURIComponent(m.avatar_updated_at)}` : null,
@@ -380,7 +388,9 @@ app.post('/api/albums/:id/invite', requireUser, wrap(async (req, res) => {
 
   const invitee = await get('SELECT id, name FROM users WHERE email = ?', [email]);
   if (invitee && (await membership(album.id, Number(invitee.id)))) {
-    return res.json({ status: 'already_member', email, name: invitee.name });
+    // Already in the album. The answer has to look exactly like a fresh
+    // invitation, or the form becomes a way to test who has an account.
+    return res.json({ status: 'invited', email });
   }
 
   // Always a pending invitation, never a silent membership — even for someone
@@ -392,7 +402,7 @@ app.post('/api/albums/:id/invite', requireUser, wrap(async (req, res) => {
        status = 'pending', created_at = excluded.created_at, invited_by = excluded.invited_by, responded_at = NULL`,
     [album.id, email, req.user.id, now()],
   );
-  res.json({ status: 'invited', email, name: invitee ? invitee.name : null });
+  res.json({ status: 'invited', email });
 }));
 
 /* -------------------------------------------------------------- invitations */
@@ -487,10 +497,12 @@ const avatarUpload = multer({
 
 app.post('/api/me/avatar', requireUser, avatarUpload.single('avatar'), wrap(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'اختار صورة.', code: 'NO_PHOTOS' });
+  const clean = images.clean(req.file.buffer);
+  if (!clean) return res.status(400).json({ error: 'الملف ده مش صورة (JPG أو PNG أو WebP أو GIF).', code: 'NOT_AN_IMAGE' });
   const stamp = now();
   await run('UPDATE users SET avatar_mime = ?, avatar_data = ?, avatar_updated_at = ? WHERE id = ?', [
-    req.file.mimetype,
-    req.file.buffer,
+    clean.mime,
+    clean.data,
     stamp,
     req.user.id,
   ]);
@@ -502,8 +514,25 @@ app.delete('/api/me/avatar', requireUser, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+async function sharesAlbum(a, b) {
+  if (a === b) return true;
+  const row = await get(
+    `SELECT 1 AS ok FROM album_members mine
+     JOIN album_members theirs ON theirs.album_id = mine.album_id
+     WHERE mine.user_id = ? AND theirs.user_id = ? LIMIT 1`,
+    [a, b],
+  );
+  return Boolean(row);
+}
+
 app.get('/api/users/:id/avatar', requireUser, wrap(async (req, res) => {
-  const row = await get('SELECT avatar_mime, avatar_data FROM users WHERE id = ?', [Number(req.params.id)]);
+  const id = Number(req.params.id);
+  // A face belongs to the people who share an album with that person, and to
+  // nobody else. Sequential ids stop being a directory.
+  if (!(await sharesAlbum(req.user.id, id))) {
+    return res.status(404).json({ error: 'مفيش صورة.', code: 'PHOTO_NOT_FOUND' });
+  }
+  const row = await get('SELECT avatar_mime, avatar_data FROM users WHERE id = ?', [id]);
   if (!row || !row.avatar_data) return res.status(404).json({ error: 'مفيش صورة.', code: 'PHOTO_NOT_FOUND' });
   res.setHeader('Content-Type', row.avatar_mime || 'image/jpeg');
   res.setHeader('Cache-Control', 'private, max-age=86400');
@@ -534,7 +563,42 @@ app.post(
     const caption = String(req.body?.caption ?? '').trim().slice(0, 300) || null;
     const created = [];
 
+    const albumUsage = await get(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM photos WHERE album_id = ?',
+      [album.id],
+    );
+    const userUsage = await get(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM photos WHERE user_id = ?',
+      [req.user.id],
+    );
+    let albumCount = Number(albumUsage.n);
+    let albumBytes = Number(albumUsage.bytes);
+    let userCount = Number(userUsage.n);
+    let userBytes = Number(userUsage.bytes);
+
     for (const file of files) {
+      // The type comes from the bytes, never from what the client called it.
+      const clean = images.clean(file.buffer);
+      if (!clean) {
+        return res.status(400).json({
+          error: `الملف "${file.originalname || 'صورة'}" مش صورة مقروءة (JPG أو PNG أو WebP أو GIF).`,
+          code: 'NOT_AN_IMAGE',
+        });
+      }
+
+      if (albumCount + 1 > ALBUM_MAX_PHOTOS) {
+        return res.status(413).json({ error: `الألبوم وصل الحد الأقصى (${ALBUM_MAX_PHOTOS} صورة).`, code: 'ALBUM_QUOTA' });
+      }
+      if (albumBytes + clean.data.length > ALBUM_MAX_BYTES) {
+        return res.status(413).json({ error: 'مساحة الألبوم امتلت. امسح صور قديمة الأول.', code: 'ALBUM_QUOTA' });
+      }
+      if (userCount + 1 > USER_MAX_PHOTOS) {
+        return res.status(413).json({ error: `وصلت الحد الأقصى لصورك (${USER_MAX_PHOTOS} صورة).`, code: 'USER_QUOTA' });
+      }
+      if (userBytes + clean.data.length > USER_MAX_BYTES) {
+        return res.status(413).json({ error: 'مساحتك امتلت. امسح صور قديمة الأول.', code: 'USER_QUOTA' });
+      }
+
       const result = await run(
         `INSERT INTO photos (album_id, user_id, filename, original_name, mime_type, size, caption, created_at, data)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -543,14 +607,18 @@ app.post(
           req.user.id,
           file.originalname || 'photo',
           file.originalname || null,
-          file.mimetype,
-          file.size,
+          clean.mime,
+          clean.data.length,
           caption,
           now(),
-          file.buffer,
+          clean.data,
         ],
       );
       const id = Number(result.lastInsertRowid);
+      albumCount += 1;
+      albumBytes += clean.data.length;
+      userCount += 1;
+      userBytes += clean.data.length;
       created.push({
         id,
         url: `/photos/${id}`,
@@ -627,9 +695,23 @@ app.get('*', (req, res, next) => {
 
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
-    const tooLarge = err.code === 'LIMIT_FILE_SIZE';
-    const message = tooLarge ? `الصورة أكبر من ${MAX_UPLOAD_MB} ميجا.` : 'مش قادر أرفع الملفات دي.';
-    return res.status(400).json({ error: message, code: tooLarge ? 'TOO_LARGE' : 'SERVER_ERROR' });
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: `الصورة أكبر من ${MAX_UPLOAD_MB} ميجا.`, code: 'TOO_LARGE' });
+    }
+    if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
+      return res.status(400).json({ error: `أقصى عدد صور في المرة ${MAX_FILES_PER_REQUEST}.`, code: 'TOO_MANY_FILES' });
+    }
+    return res.status(400).json({ error: 'مش قادر أرفع الملفات دي.', code: 'UPLOAD_FAILED' });
+  }
+  // Body parser: a malformed body is the caller's mistake, not ours.
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'الطلب أكبر من المسموح.', code: 'TOO_LARGE' });
+  }
+  if (err && (err.type === 'entity.parse.failed' || err.type === 'encoding.unsupported')) {
+    return res.status(400).json({ error: 'الطلب مش مظبوط.', code: 'BAD_REQUEST' });
+  }
+  if (err && err.status && err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ error: 'الطلب مش مظبوط.', code: 'BAD_REQUEST' });
   }
   console.error(err);
   res.status(500).json({ error: 'حصل خطأ عندنا، جرب تاني.', code: 'SERVER_ERROR' });

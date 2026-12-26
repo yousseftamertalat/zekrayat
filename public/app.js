@@ -472,7 +472,7 @@ function sheetInvite() {
               ${avatarHtml(m)}
               <div class="info">
                 <div class="name">${esc(m.name)}</div>
-                <div class="sub" dir="ltr">${esc(m.email)}</div>
+                ${m.email ? `<div class="sub" dir="ltr">${esc(m.email)}</div>` : ''}
               </div>
               ${m.role === 'owner' ? `<span class="tag">${t('tag.owner')}</span>` : ''}
             </div>
@@ -814,6 +814,22 @@ function lightbox() {
 }
 
 /* ---------------------------------------------------------------- render */
+
+/** Photos were cached for offline viewing; they belong to the account that
+    cached them, so logging out drops them. */
+async function clearCachedMedia() {
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => key.includes('media')).map((key) => caches.delete(key)));
+    }
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'clear-media' });
+    }
+  } catch {
+    // a cache that will not clear is not worth blocking a logout
+  }
+}
 
 function renderApp() {
   if (state.view === 'auth' || !state.user) {
@@ -1253,6 +1269,7 @@ document.addEventListener('click', async (event) => {
 
     case 'logout':
       await api('/api/auth/logout', { method: 'POST' });
+      await clearCachedMedia();
       state.user = null;
       state.albums = [];
       state.album = null;
@@ -1417,9 +1434,9 @@ document.addEventListener('submit', async (event) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: form.email.value.trim() }),
       });
-      toast(result.status === 'already_member'
-        ? t('invite.already', { name: result.name })
-        : t('invite.pending'));
+      // One answer for everyone: the invite either went out or the person is
+      // already in the album, and the screen must not say which.
+      toast(t('invite.pending'));
       await loadAlbum(state.album.album.id);
       state.sheet = { type: 'invite' };
       renderOverlay();
