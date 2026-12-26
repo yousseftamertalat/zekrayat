@@ -672,7 +672,6 @@ function installRow() {
         <strong>${t('install.title')}</strong>
         <span>${t('install.body')}</span>
       </span>
-      ${icon('chevronLeft', 'sm')}
     </button>
   `;
 }
@@ -1042,7 +1041,9 @@ function renderOverlay() {
 
   hydrateImages(overlay);
   if (state.sheet && state.sheet.type !== 'confirm') {
-    const focusable = overlay.querySelector('.sheet input, .sheet textarea, .sheet button');
+    // a field takes focus; a sheet with nothing to type into keeps focus where it
+    // was, so opening one does not put a ring on the close button
+    const focusable = overlay.querySelector('.sheet input:not([type="hidden"]), .sheet textarea');
     if (focusable) setTimeout(() => focusable.focus({ preventScroll: true }), 60);
   }
 }

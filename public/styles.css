@@ -607,7 +607,28 @@ img { display: block; max-width: 100%; }
 }
 @media (min-width: 720px) { .sheet-grab { display: none; } }
 
-.sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+/* A sheet scrolls as one piece, so its heading used to ride up under whatever
+   came next: at a 420px viewport the install prompt sat across the sheet title.
+   The heading is pinned instead - content slides beneath it, never over it - and
+   the scroll port pads for it so a focused field lands below the pinned head. */
+.sheet { scroll-padding-top: 58px; }
+
+.sheet-head {
+  position: sticky;
+  inset-block-start: calc(-1 * 10px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  margin-inline: calc(-1 * var(--gutter));
+  /* the head is pulled 10px above the scroll port to cover the sheet's own top
+     padding, so it carries that 10px back as padding or it clips its own title */
+  padding: 12px var(--gutter) 8px;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
 .sheet-head .btn-icon {
   width: 40px; height: 40px;
   border-radius: 50%;
@@ -2180,8 +2201,15 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 }
 .brand-legal { font-weight: 600; }
 .brand-credit { margin-top: 2px; font-size: 11px; font-weight: 400; }
-html[dir='rtl'] .brand-legal,
-html[dir='rtl'] .brand-credit { font-family: 'Cairo', system-ui, sans-serif; }
+/* The notice is English in both directions, and it is a legal line: it gets the
+   Latin face the rest of the system uses rather than the Arabic body face, whose
+   Latin letterforms are wide and uneven at 11px. */
+.brand-legal,
+.brand-credit {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-kerning: normal;
+  letter-spacing: 0.005em;
+}
 
 /* A short screen keeps the notice and drops the mark, never the other way round. */
 @media (max-height: 760px) {
