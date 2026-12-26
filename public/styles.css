@@ -2063,7 +2063,9 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
      own radius, so a photo's square corner can never cut across the curve. */
   overflow: hidden;
   isolation: isolate;
-  aspect-ratio: 16 / 10;
+  /* Tall enough to hold a standing portrait: at 16/10 a cover-cropped tall
+     photo loses the head entirely. 4/5 keeps the whole figure and the face. */
+  aspect-ratio: 4 / 5;
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
@@ -2071,6 +2073,7 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center top;
   display: block;
   opacity: 0;
   transition: opacity 0.35s ease;
@@ -2108,6 +2111,9 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   margin: 0 calc(-1 * var(--p-card, 20px)) 18px;
   aspect-ratio: 16 / 10;
   object-fit: cover;
+  /* a wide crop of a standing photo cuts the head off at the neck; bias the
+     window upward so the subject stays whole */
+  object-position: 50% 22%;
 }
 
 /* A cover with transparency sits on a tinted plate instead of showing the card
@@ -2131,10 +2137,16 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 .shot-media img,
 .join-cover,
 .avatar img,
-.album-cover img,
-.lightbox-stage img {
+.album-cover img {
   display: block;
   border-radius: inherit;
+}
+
+/* the viewer's stage has no radius of its own, so inheriting would flatten the
+   photo's corners to square - it keeps its own radius instead */
+.lightbox-stage img {
+  display: block;
+  border-radius: var(--r-m);
 }
 
 /* ------------------------------------------------------- the studio credit */
