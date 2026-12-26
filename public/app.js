@@ -688,11 +688,11 @@ function sheetInvites() {
 function welcome() {
   const name = (state.user && state.user.name ? state.user.name : '').split(' ')[0];
   return `
-    <div class="welcome" role="dialog" aria-modal="true" aria-label="${esc(t('welcome.hi', { name }))}">
+    <div class="welcome" role="dialog" aria-modal="true" aria-label="${t('welcome.hi', { name })}">
       <canvas class="welcome-confetti" aria-hidden="true"></canvas>
       <div class="welcome-inner">
         <img class="welcome-mark" src="/icons/logo-mark.png" alt="" width="96" height="96" />
-        <h1 class="welcome-name">${t('welcome.hi', { name: `<bdi>${esc(name)}</bdi>` })}</h1>
+        <h1 class="welcome-name">${t('welcome.hi', { name: raw(`<bdi>${esc(name)}</bdi>`) })}</h1>
         <p class="welcome-sub">${t('welcome.sub')}</p>
         <div class="welcome-actions">
           <button class="btn btn-primary welcome-btn" data-action="welcome-album">${icon('plus', 'sm')} ${t('welcome.album')}</button>

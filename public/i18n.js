@@ -365,13 +365,31 @@ function detectLang() {
 
 let lang = detectLang();
 
+/* A variable dropped into a string is text, never markup. Anything that goes
+   through t() is escaped here, so a display name cannot become an element no
+   matter which template it lands in. The rare caller that needs real markup
+   passes raw(...) and owns the escaping inside it. */
+const escapeVar = (value) =>
+  String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+
+function raw(value) {
+  return { __html: String(value ?? '') };
+}
+
+const isRaw = (value) => Boolean(value) && typeof value === 'object' && typeof value.__html === 'string';
+
 function t(key, vars) {
   const table = I18N[lang] || I18N.ar;
   let text = table[key];
   if (text === undefined) text = I18N.ar[key];
   if (text === undefined) return key;
   if (!vars) return text;
-  return text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] === undefined ? match : String(vars[name])));
+  return text.replace(/\{(\w+)\}/g, (match, name) => {
+    if (vars[name] === undefined) return match;
+    return isRaw(vars[name]) ? vars[name].__html : escapeVar(vars[name]);
+  });
 }
 
 const isRtl = () => lang === 'ar';
