@@ -172,7 +172,7 @@ app.post('/api/auth/logout', wrap(async (req, res) => {
 }));
 
 app.get('/api/me', (req, res) => {
-  res.json({ user: req.user || null });
+  res.json({ user: req.user || null, limits: { maxUploadMb: MAX_UPLOAD_MB } });
 });
 
 /* ------------------------------------------------------------------- albums */
@@ -424,7 +424,7 @@ app.get('/api/health', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h', index: false }));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: 0, etag: true, index: false }));
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/') || req.path.startsWith('/photos/')) return next();
   res.sendFile(path.join(__dirname, 'public', 'index.html'));

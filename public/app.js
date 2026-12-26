@@ -10,6 +10,7 @@ const toastEl = document.getElementById('toast');
 
 const state = {
   user: null,
+  limits: { maxUploadMb: 12 },
   albums: [],
   album: null,
   view: 'loading', // loading | auth | albums | album
@@ -597,8 +598,9 @@ async function route() {
 
 async function boot() {
   try {
-    const { user } = await api('/api/me');
+    const { user, limits } = await api('/api/me');
     state.user = user;
+    if (limits && limits.maxUploadMb) state.limits = limits;
   } catch {
     state.user = null;
   }
@@ -606,6 +608,33 @@ async function boot() {
 }
 
 /* -------------------------------------------------------------- uploads */
+
+/**
+ * Phone photos are routinely 4-8 MB, which is more than some hosts accept in a
+ * single request. Anything over ~1.8 MB is re-encoded in the browser to a
+ * 2000px JPEG first: same memory on screen, a fraction of the bytes.
+ */
+async function shrinkForUpload(file) {
+  const SOFT_LIMIT = 1.8 * 1024 * 1024;
+  const MAX_SIDE = 2000;
+  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size <= SOFT_LIMIT) {
+    return file;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+    return new File([blob], name, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
+}
 
 function uploadPhotos(albumId, files, caption, onProgress) {
   return new Promise((resolve, reject) => {
@@ -957,9 +986,17 @@ document.addEventListener('submit', async (event) => {
     submit.disabled = true;
     submit.innerHTML = '<span class="spinner"></span>';
     progress.classList.remove('hidden');
+    text.textContent = 'بنجهّز الصور…';
 
     try {
-      await uploadPhotos(albumId, state.files, caption, (ratio) => {
+      const prepared = await Promise.all(state.files.map(shrinkForUpload));
+      const cap = state.limits.maxUploadMb * 1024 * 1024;
+      const tooBig = prepared.find((file) => file.size > cap);
+      if (tooBig) {
+        throw new Error(`الصورة "${tooBig.name}" أكبر من ${AR(state.limits.maxUploadMb)} ميجا.`);
+      }
+      text.textContent = 'بيرفع…';
+      await uploadPhotos(albumId, prepared, caption, (ratio) => {
         const value = Math.round(ratio * 100);
         fill.style.width = `${value}%`;
         pct.textContent = `${AR(value)}٪`;
