@@ -354,9 +354,27 @@ app.get('/api/invites', requireUser, wrap(async (req, res) => {
       owner_name: row.owner_name,
       photo_count: Number(row.photo_count),
       created_at: row.created_at,
-      cover_url: row.cover_id ? `/photos/${Number(row.cover_id)}` : null,
+      cover_url: row.cover_id ? `/api/invites/${Number(row.album_id)}/cover` : null,
     })),
   });
+}));
+
+// A preview of the album an invitation is for: the invited person is not a
+// member yet, so /photos/:id would rightly refuse them.
+app.get('/api/invites/:albumId/cover', requireUser, wrap(async (req, res) => {
+  const albumId = Number(req.params.albumId);
+  const invite = await get("SELECT * FROM invites WHERE album_id = ? AND email = ? AND status = 'pending'", [albumId, req.user.email]);
+  if (!invite) return res.status(403).json({ error: 'مش عضو في الألبوم ده.', code: 'NOT_MEMBER' });
+
+  const photo = await get(
+    'SELECT id, mime_type, data FROM photos WHERE album_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+    [albumId],
+  );
+  if (!photo) return res.status(404).json({ error: 'الصورة مش موجودة.', code: 'PHOTO_NOT_FOUND' });
+
+  res.setHeader('Content-Type', photo.mime_type || 'image/jpeg');
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.send(Buffer.from(photo.data));
 }));
 
 app.post('/api/invites/:albumId/accept', requireUser, wrap(async (req, res) => {
