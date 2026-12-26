@@ -93,6 +93,7 @@ const ICONS = {
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   check: '<path d="m5 13 4 4L19 7"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+  share: '<path d="M12 15V3"/><path d="m8 7 4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
 };
 
@@ -588,6 +589,34 @@ function inviteRow(invite) {
   `;
 }
 
+const isIos = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+const isIosSafari = () =>
+  isIos() && !/CriOS|FxiOS|EdgiOS|OPiOS|mercury/i.test(navigator.userAgent);
+
+function sheetIosGuide() {
+  return `
+    <div class="scrim" data-action="close-sheet"></div>
+    <section class="sheet ios-guide" role="dialog" aria-modal="true" aria-label="${t('ios.title')}">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <h2>${t('ios.title')}</h2>
+        <button class="square-btn sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
+      </div>
+      <p class="sheet-sub">${t('ios.sub')}</p>
+      <ol class="ios-steps">
+        <li><span class="ios-step-icon">${icon('share', 'sm')}</span><span>${t('ios.step1')}</span></li>
+        <li><span class="ios-step-icon">${icon('plus', 'sm')}</span><span>${t('ios.step2')}</span></li>
+      </ol>
+      <div class="sheet-actions">
+        <button class="btn btn-primary" data-action="dismiss-ios-guide">${t('ios.done')}</button>
+      </div>
+    </section>
+  `;
+}
+
 function sheetInvites() {
   return `
     <div class="scrim" data-action="close-sheet"></div>
@@ -760,6 +789,7 @@ function renderOverlay() {
       upload: sheetUpload,
       account: sheetAccount,
       invites: sheetInvites,
+      'ios-guide': sheetIosGuide,
       confirm: sheetConfirm,
     }[state.sheet.type]?.() || '');
   }
@@ -852,9 +882,28 @@ async function boot() {
     state.user = null;
   }
   await route();
-  if (state.user && !localStorage.getItem(`zk.welcome.${state.user.id}`)) {
+
+  const firstVisit = state.user && !localStorage.getItem(`zk.welcome.${state.user.id}`);
+  if (firstVisit) {
     state.welcome = true;
     showWelcome();
+  }
+
+  // iOS gives no install prompt, so it gets a two-step guide instead — once,
+  // in Safari only, and never when the app is already running standalone.
+  if (
+    state.user &&
+    !firstVisit &&
+    isIosSafari() &&
+    !isStandalone() &&
+    !localStorage.getItem('zk.iosGuide')
+  ) {
+    setTimeout(() => {
+      if (!state.sheet && !state.lightbox) {
+        state.sheet = { type: 'ios-guide' };
+        renderOverlay();
+      }
+    }, 900);
   }
 }
 
@@ -991,6 +1040,12 @@ document.addEventListener('click', async (event) => {
     case 'tab':
       state.authMode = target.dataset.mode;
       renderApp();
+      return;
+
+    case 'dismiss-ios-guide':
+      localStorage.setItem('zk.iosGuide', '1');
+      state.sheet = null;
+      renderOverlay();
       return;
 
     case 'invites':
@@ -1135,6 +1190,7 @@ document.addEventListener('click', async (event) => {
     case 'close-sheet':
       // clicking the sheet card itself must not close it
       if (event.target.closest('.sheet') && !event.target.closest('[data-action="close-sheet"]')) return;
+      if (state.sheet && state.sheet.type === 'ios-guide') localStorage.setItem('zk.iosGuide', '1');
       state.sheet = null;
       state.files = [];
       renderOverlay();

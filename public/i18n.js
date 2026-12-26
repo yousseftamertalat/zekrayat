@@ -29,6 +29,11 @@ const I18N = {
     'invites.decline': 'اعتذر',
     'invites.accepted': 'بقيت عضو في الألبوم',
     'invites.declined': 'اعتذرت عن العزومة',
+    'ios.title': 'ثبّت ذكرياتنا على الآيفون',
+    'ios.sub': 'خطوتين في سفاري، وبعدها يفتح زي أي تطبيق من غير شريط المتصفح.',
+    'ios.step1': 'اضغط زر المشاركة في شريط سفاري تحت.',
+    'ios.step2': 'اختار «إضافة إلى الشاشة الرئيسية» من القائمة.',
+    'ios.done': 'تمام',
     'account.changePhoto': 'غيّر صورة حسابك',
     'account.photoSaved': 'صورة الحساب اتغيرت',
 
@@ -191,6 +196,11 @@ const I18N = {
     'invites.decline': 'Decline',
     'invites.accepted': 'You joined the album',
     'invites.declined': 'Invitation declined',
+    'ios.title': 'Add Zekrayat to your iPhone',
+    'ios.sub': 'Two steps in Safari, then it opens like an app, without the browser bar.',
+    'ios.step1': 'Tap the Share button in Safari at the bottom.',
+    'ios.step2': 'Choose "Add to Home Screen" from the list.',
+    'ios.done': 'Got it',
     'account.changePhoto': 'Change your photo',
     'account.photoSaved': 'Profile photo updated',
 

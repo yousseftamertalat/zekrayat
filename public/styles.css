@@ -1334,3 +1334,47 @@ body {
 
 /* the glyph points back in whichever direction the page reads */
 [dir='rtl'] [data-action='back'] .icon { transform: scaleX(-1); }
+
+/* --- iOS: safe areas, standalone chrome, install guide --- */
+
+.appbar {
+  padding-top: env(safe-area-inset-top);
+  height: calc(var(--appbar-h) + env(safe-area-inset-top));
+}
+.main, .shell.view {
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+}
+html { overscroll-behavior-y: none; }
+body { -webkit-tap-highlight-color: transparent; }
+
+.ios-steps {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ios-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line);
+  background: var(--glass-bg);
+  font-size: var(--t-small);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.ios-step-icon {
+  flex: none;
+  width: 34px; height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+.ios-guide .sheet-actions .btn { height: 48px; }
