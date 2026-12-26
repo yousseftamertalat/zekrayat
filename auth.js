@@ -35,7 +35,7 @@ async function createSession(userId) {
 async function getUserBySession(token) {
   if (!token) return null;
   const row = await get(
-    `SELECT u.id, u.name, u.email, s.expires_at
+    `SELECT u.id, u.name, u.email, u.avatar_updated_at, s.expires_at
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`,
     [token],
@@ -45,7 +45,12 @@ async function getUserBySession(token) {
     await run('DELETE FROM sessions WHERE token = ?', [token]);
     return null;
   }
-  return { id: Number(row.id), name: row.name, email: row.email };
+  return {
+    id: Number(row.id),
+    name: row.name,
+    email: row.email,
+    avatar_url: row.avatar_updated_at ? `/api/users/${Number(row.id)}/avatar?v=${encodeURIComponent(row.avatar_updated_at)}` : null,
+  };
 }
 
 async function destroySession(token) {

@@ -1162,3 +1162,141 @@ body.offline .toast { inset-block-start: calc(58px + env(safe-area-inset-top)); 
   .welcome-skip { animation: none !important; }
   .welcome-confetti { display: none; }
 }
+
+/* ============================================================================
+   The icon's palette: deep indigo, violet, and the sunset inside the film strip
+   ========================================================================== */
+
+:root {
+  --bg: #0a0818;
+  --surface: #131029;
+  --surface-2: #1b1636;
+  --surface-3: #241d45;
+
+  --text: #f8f4f0;
+  --text-2: #b3aac4;
+  --text-3: #8a819c;
+
+  --accent: #ff7a5c;
+  --accent-soft: rgba(255, 122, 92, 0.16);
+  --accent-ink: #2b0d06;
+
+  --violet: #6a4bd6;
+  --sunset: #ff8a5c;
+
+  --glass-bg: rgba(26, 22, 54, 0.56);
+  --glass-bg-strong: rgba(19, 16, 41, 0.78);
+  --glass-border: rgba(198, 186, 255, 0.14);
+  --glass-highlight: rgba(214, 204, 255, 0.12);
+  --scrim: rgba(6, 4, 18, 0.55);
+}
+
+:root[data-theme='light'] {
+  --bg: #f7f3ef;
+  --surface: #ffffff;
+  --surface-2: #f1ebe7;
+  --surface-3: #e6ded9;
+
+  --text: #1a1420;
+  --text-2: #554d5e;
+  --text-3: #857b8c;
+
+  --accent: #cf4a2f;
+  --accent-soft: rgba(207, 74, 47, 0.12);
+  --accent-ink: #fff7f2;
+
+  --violet: #6a4bd6;
+  --sunset: #e2734a;
+
+  --glass-bg: rgba(255, 255, 255, 0.66);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --scrim: rgba(38, 26, 30, 0.26);
+}
+
+body {
+  background:
+    radial-gradient(120% 70% at 100% -10%, rgba(255, 138, 92, 0.16), transparent 58%),
+    radial-gradient(110% 65% at 0% 0%, rgba(106, 75, 214, 0.24), transparent 60%),
+    radial-gradient(90% 50% at 50% 100%, rgba(106, 75, 214, 0.12), transparent 65%),
+    var(--bg);
+}
+:root[data-theme='light'] body {
+  background:
+    radial-gradient(120% 70% at 100% -10%, rgba(226, 115, 74, 0.16), transparent 58%),
+    radial-gradient(110% 65% at 0% 0%, rgba(106, 75, 214, 0.12), transparent 60%),
+    var(--bg);
+}
+
+/* --- avatars, badges, invitations, profile photo --- */
+
+.avatar.photo { object-fit: cover; padding: 0; display: block; }
+.avatar.lg { width: 58px; height: 58px; font-size: 21px; }
+
+.badge-wrap { position: relative; }
+.badge {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--bg);
+}
+
+.btn.sm { height: 34px; padding: 0 14px; font-size: var(--t-micro); border-radius: var(--r-full); }
+
+.invite-list { display: flex; flex-direction: column; gap: 10px; }
+.invite-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line);
+  background: var(--glass-bg);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.invite-cover {
+  width: 46px; height: 46px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.invite-cover img { width: 100%; height: 100%; object-fit: cover; }
+.invite-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.invite-copy strong { font-size: var(--t-small); font-weight: 700; }
+.invite-copy span { font-size: var(--t-micro); color: var(--text-3); }
+.invite-actions { display: flex; gap: 6px; flex: none; }
+
+.account-photo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 9px 15px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--line-strong);
+  color: var(--text-2);
+  font-size: var(--t-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+.account-photo:hover { border-color: var(--accent); color: var(--text); }
+
+@media (max-width: 400px) {
+  .invite-row { flex-wrap: wrap; }
+  .invite-actions { width: 100%; justify-content: flex-end; }
+}

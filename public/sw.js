@@ -6,7 +6,7 @@
    Bump VERSION on a release that changes the shell files.
    ========================================================================== */
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = `zekrayat-shell-${VERSION}`;
 const MEDIA_CACHE = `zekrayat-media-${VERSION}`;
 
@@ -30,7 +30,7 @@ const OFFLINE_HTML = `<!doctype html>
 <title>ذكرياتنا</title>
 <style>
   html,body{height:100%;margin:0}
-  body{display:grid;place-items:center;background:#08080a;color:#f7f5f3;
+  body{display:grid;place-items:center;background:#0a0818;color:#f7f5f3;
        font-family:"Cairo",system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;text-align:center;padding:32px}
   h1{font-size:22px;margin:0 0 10px}
   p{color:#7d7977;font-size:14px;line-height:1.7;margin:0 0 22px;max-width:32ch}

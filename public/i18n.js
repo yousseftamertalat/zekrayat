@@ -20,6 +20,18 @@ const I18N = {
     'welcome.skip': 'تخطي',
     'welcome.needAlbum': 'اعمل ألبوم الأول، وبعدها اعزم اللي تحبهم.',
 
+    /* invitations */
+    'invites.title': 'العزومات',
+    'invites.sub': 'حد عزمك على ألبوم. اقبل أو اعتذر، وانت اللي تقرر.',
+    'invites.empty': 'مفيش عزومات جديدة دلوقتي.',
+    'invites.from': 'من {name}',
+    'invites.accept': 'اقبل',
+    'invites.decline': 'اعتذر',
+    'invites.accepted': 'بقيت عضو في الألبوم',
+    'invites.declined': 'اعتذرت عن العزومة',
+    'account.changePhoto': 'غيّر صورة حسابك',
+    'account.photoSaved': 'صورة الحساب اتغيرت',
+
     /* auth */
     'auth.signupTitle': 'اعمل حسابك',
     'auth.loginTitle': 'أهلاً بيك تاني',
@@ -122,10 +134,8 @@ const I18N = {
     'toast.albumReady': 'الألبوم جاهز',
     'toast.installed': 'التطبيق اتثبت على جهازك',
     'toast.installing': 'تمام، بنثبّت التطبيق…',
-    'toast.joined': 'اتضفت لـ {n} ألبوم كانوا عازمينك',
-    'invite.added': '{name} بقى في الألبوم',
     'invite.already': '{name} عضو أصلاً',
-    'invite.pending': 'العزومة محفوظة، هيدخل أول ما يعمل حساب',
+    'invite.pending': 'العزومة اتبعتت، ومستنية يقبل.',
 
     /* errors */
     'err.generic': 'حصل خطأ، جرب تاني.',
@@ -152,6 +162,7 @@ const I18N = {
     'server.PHOTO_DELETE_FORBIDDEN': 'مش مسموح تمسح الصورة دي.',
     'server.ALBUM_DELETE_FORBIDDEN': 'صاحب الألبوم بس اللي يقدر يمسحه.',
     'server.TOO_LARGE': 'الصورة أكبر من الحد المسموح.',
+    'server.INVITE_NOT_FOUND': 'العزومة مش موجودة.',
     'server.SERVER_ERROR': 'حصل خطأ عندنا، جرب تاني.',
   },
 
@@ -163,11 +174,23 @@ const I18N = {
 
     /* welcome */
     'welcome.hi': 'Hey {name}',
-    'welcome.sub': 'Your first time here. Let us start with something worth keeping.',
+    'welcome.sub': 'First time here. Start with something worth keeping.',
     'welcome.album': 'Create your first album',
     'welcome.invite': 'Invite a classmate',
     'welcome.skip': 'Skip',
     'welcome.needAlbum': 'Create an album first, then invite whoever you like.',
+
+    /* invitations */
+    'invites.title': 'Invitations',
+    'invites.sub': 'Someone invited you to an album. Accept or decline, it is your call.',
+    'invites.empty': 'No new invitations right now.',
+    'invites.from': 'From {name}',
+    'invites.accept': 'Accept',
+    'invites.decline': 'Decline',
+    'invites.accepted': 'You joined the album',
+    'invites.declined': 'Invitation declined',
+    'account.changePhoto': 'Change your photo',
+    'account.photoSaved': 'Profile photo updated',
 
     /* auth */
     'auth.signupTitle': 'Create your account',
@@ -271,10 +294,8 @@ const I18N = {
     'toast.albumReady': 'Album created',
     'toast.installed': 'The app is on your device',
     'toast.installing': 'Installing the app…',
-    'toast.joined': 'Added to {n} album(s) that invited you',
-    'invite.added': '{name} is in the album',
     'invite.already': '{name} is already a member',
-    'invite.pending': 'Invite saved — they join the moment they sign up',
+    'invite.pending': 'Invite sent. They join once they accept.',
 
     /* errors */
     'err.generic': 'Something went wrong. Try again.',
@@ -301,6 +322,7 @@ const I18N = {
     'server.PHOTO_DELETE_FORBIDDEN': 'You cannot delete this photo.',
     'server.ALBUM_DELETE_FORBIDDEN': 'Only the album owner can delete it.',
     'server.TOO_LARGE': 'That photo is over the size limit.',
+    'server.INVITE_NOT_FOUND': 'That invitation is not there any more.',
     'server.SERVER_ERROR': 'Something broke on our side. Try again.',
   },
 };
@@ -363,7 +385,7 @@ function applyTheme(pref = storedTheme()) {
   document.documentElement.dataset.theme = resolved;
   document.documentElement.dataset.themePref = pref;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'light' ? '#f6f4f2' : '#08080a');
+  if (meta) meta.setAttribute('content', resolved === 'light' ? '#f7f4f1' : '#0a0818');
 }
 
 function setTheme(pref) {

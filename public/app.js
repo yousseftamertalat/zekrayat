@@ -12,6 +12,7 @@ const state = {
   user: null,
   limits: { maxUploadMb: 12 },
   albums: [],
+  invites: [],
   album: null,
   view: 'loading', // loading | auth | albums | album
   authMode: 'login',
@@ -33,6 +34,15 @@ const esc = (value) =>
 const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperCase();
 
 /** A quiet, stable colour per person — variety without the candy. */
+/** One avatar everywhere: their photo when they set one, the tinted initial when they have not. */
+function avatarHtml(person, cls = '') {
+  const name = (person && person.name) || '';
+  const url = person && person.avatar_url;
+  const classes = `avatar${cls ? ' ' + cls : ''}`;
+  if (url) return `<img class="${classes} photo" src="${esc(url)}" alt="${esc(name)}" />`;
+  return `<span class="${classes}" style="${avatarStyle(name)}">${esc(initial(name))}</span>`;
+}
+
 function avatarStyle(name) {
   let hue = 0;
   for (const ch of String(name || '?')) hue = (hue * 31 + ch.codePointAt(0)) % 360;
@@ -149,9 +159,14 @@ function appbar() {
       </a>
       <span class="spacer"></span>
       <div class="appbar-actions">
+        ${state.invites.length ? `
+          <button class="btn-icon badge-wrap" data-action="invites" aria-label="${t('invites.title')}">
+            ${icon('mail')}
+            <span class="badge">${AR(state.invites.length)}</span>
+          </button>` : ''}
         ${onAlbums ? `<button class="btn-icon accent" data-action="new-album" aria-label="${t('albums.new')}">${icon('plus')}</button>` : ''}
         <button class="btn-icon" data-action="account" aria-label="${t('sheet.account.title')}">
-          <span class="avatar" style="${avatarStyle(state.user?.name)}">${esc(initial(state.user?.name))}</span>
+          ${avatarHtml(state.user)}
         </button>
       </div>
     </header>
@@ -259,7 +274,7 @@ function viewAlbums() {
 function memberAvatars(members, max = 3) {
   const shown = members.slice(0, max);
   return `<span class="avatar-row">${shown.map((m) =>
-    `<span class="avatar sm" title="${esc(m.name)}" style="${avatarStyle(m.name)}">${esc(initial(m.name))}</span>`).join('')}</span>`;
+    avatarHtml(m, 'sm')).join('')}</span>`;
 }
 
 function shot(photo, index) {
@@ -272,7 +287,7 @@ function shot(photo, index) {
       <figcaption class="shot-body">
         ${photo.caption ? `<p class="shot-caption">${esc(photo.caption)}</p>` : ''}
         <div class="shot-meta">
-          <span class="avatar sm" style="${avatarStyle(photo.uploader_name)}">${esc(initial(photo.uploader_name))}</span>
+          ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url }, 'sm')}
           <span class="who">${esc(photo.uploader_name)}</span>
           <span class="sep">·</span>
           <span title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
@@ -386,7 +401,7 @@ function sheetInvite() {
         <div class="member-list">
           ${members.map((m) => `
             <div class="member-row">
-              <span class="avatar" style="${avatarStyle(m.name)}">${esc(initial(m.name))}</span>
+              ${avatarHtml(m)}
               <div class="info">
                 <div class="name">${esc(m.name)}</div>
                 <div class="sub" dir="ltr">${esc(m.email)}</div>
@@ -456,12 +471,16 @@ function sheetAccount() {
         <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
       <div class="account-head">
-        <span class="avatar" style="${avatarStyle(user.name)}">${esc(initial(user.name))}</span>
+        ${avatarHtml(user, 'lg')}
         <div>
           <div class="name">${esc(user.name || '')}</div>
           <div class="email">${esc(user.email || '')}</div>
         </div>
       </div>
+      <label class="account-photo">
+        <input id="avatar-input" type="file" accept="image/*" hidden />
+        ${icon('image', 'sm')} ${t('account.changePhoto')}
+      </label>
       ${installRow()}
       ${settingsBlock()}
       <div class="sheet-actions">
@@ -536,6 +555,40 @@ function sheetConfirm() {
   `;
 }
 
+function inviteRow(invite) {
+  return `
+    <div class="invite-row">
+      <div class="invite-cover">
+        ${invite.cover_url ? `<img src="${esc(invite.cover_url)}" alt="" />` : icon('images', 'sm')}
+      </div>
+      <div class="invite-copy">
+        <strong>${esc(invite.album_name)}</strong>
+        <span>${t('invites.from', { name: invite.owner_name })}</span>
+      </div>
+      <div class="invite-actions">
+        <button class="btn btn-primary sm" data-action="accept-invite" data-album="${invite.album_id}">${t('invites.accept')}</button>
+        <button class="btn btn-quiet sm" data-action="decline-invite" data-album="${invite.album_id}">${t('invites.decline')}</button>
+      </div>
+    </div>
+  `;
+}
+
+function sheetInvites() {
+  return `
+    <div class="scrim" data-action="close-sheet"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('invites.title')}">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <h2>${t('invites.title')}</h2>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
+      </div>
+      ${state.invites.length
+        ? `<p class="sheet-sub">${t('invites.sub')}</p><div class="invite-list">${state.invites.map(inviteRow).join('')}</div>`
+        : `<p class="sheet-sub">${t('invites.empty')}</p>`}
+    </section>
+  `;
+}
+
 function welcome() {
   const name = (state.user && state.user.name ? state.user.name : '').split(' ')[0];
   return `
@@ -543,7 +596,7 @@ function welcome() {
       <canvas class="welcome-confetti" aria-hidden="true"></canvas>
       <div class="welcome-inner">
         <img class="welcome-mark" src="/icons/logo-mark.png" alt="" width="96" height="96" />
-        <h1 class="welcome-name">${esc(t('welcome.hi', { name }))}</h1>
+        <h1 class="welcome-name">${t('welcome.hi', { name: `<bdi>${esc(name)}</bdi>` })}</h1>
         <p class="welcome-sub">${t('welcome.sub')}</p>
         <div class="welcome-actions">
           <button class="btn btn-primary welcome-btn" data-action="welcome-album">${icon('plus', 'sm')} ${t('welcome.album')}</button>
@@ -635,7 +688,7 @@ function lightbox() {
   return `
     <div class="lightbox" role="dialog" aria-modal="true" aria-label="${t('lightbox.open')}" data-lightbox>
       <div class="lightbox-bar">
-        <span class="avatar sm" style="${avatarStyle(photo.uploader_name)}">${esc(initial(photo.uploader_name))}</span>
+        ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url }, 'sm')}
         <div class="who">
           <span class="name">${esc(photo.uploader_name)}</span>
           <span class="when" title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
@@ -691,6 +744,7 @@ function renderOverlay() {
       invite: sheetInvite,
       upload: sheetUpload,
       account: sheetAccount,
+      invites: sheetInvites,
       confirm: sheetConfirm,
     }[state.sheet.type]?.() || '');
   }
@@ -722,6 +776,15 @@ function render() {
 }
 
 /* ------------------------------------------------------------------ data */
+
+async function loadInvites() {
+  try {
+    const { invites } = await api('/api/invites');
+    state.invites = invites || [];
+  } catch {
+    state.invites = [];
+  }
+}
 
 async function loadAlbums() {
   const { albums } = await api('/api/albums');
@@ -769,6 +832,7 @@ async function boot() {
     const { user, limits } = await api('/api/me');
     state.user = user;
     if (limits && limits.maxUploadMb) state.limits = limits;
+    if (user) await loadInvites();
   } catch {
     state.user = null;
   }
@@ -913,6 +977,42 @@ document.addEventListener('click', async (event) => {
       state.authMode = target.dataset.mode;
       renderApp();
       return;
+
+    case 'invites':
+      state.sheet = { type: 'invites' };
+      renderOverlay();
+      return;
+
+    case 'accept-invite': {
+      const albumId = Number(target.dataset.album);
+      try {
+        await api(`/api/invites/${albumId}/accept`, { method: 'POST' });
+        await loadInvites();
+        await loadAlbums();
+        state.sheet = null;
+        renderOverlay();
+        toast(t('invites.accepted'));
+        location.hash = `#/albums/${albumId}`;
+        await loadAlbum(albumId);
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
+
+    case 'decline-invite': {
+      const albumId = Number(target.dataset.album);
+      try {
+        await api(`/api/invites/${albumId}/decline`, { method: 'POST' });
+        await loadInvites();
+        await loadAlbums();
+        render();
+        toast(t('invites.declined'));
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
 
     case 'welcome-skip':
       hideWelcome();
@@ -1096,7 +1196,23 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-document.addEventListener('change', (event) => {
+document.addEventListener('change', async (event) => {
+  if (event.target.id === 'avatar-input') {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append('avatar', file);
+    try {
+      const result = await api('/api/me/avatar', { method: 'POST', body: form });
+      state.user = { ...state.user, avatar_url: result.avatar_url };
+      render();
+      toast(t('account.photoSaved'));
+    } catch (error) {
+      toast(error.message);
+    }
+    return;
+  }
+
   if (event.target.id === 'photo-input') {
     state.files = Array.from(event.target.files || []).slice(0, 12);
     renderPicked();
@@ -1123,7 +1239,7 @@ document.addEventListener('submit', async (event) => {
         body: JSON.stringify(payload),
       });
       state.user = result.user;
-      if (result.joinedAlbums) toast(t('toast.joined', { n: AR(result.joinedAlbums) }));
+      await loadInvites();
       await loadAlbums();
       if (!localStorage.getItem(`zk.welcome.${state.user.id}`)) {
         state.welcome = true;
@@ -1175,11 +1291,9 @@ document.addEventListener('submit', async (event) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: form.email.value.trim() }),
       });
-      toast(result.status === 'added'
-        ? t('invite.added', { name: result.name })
-        : result.status === 'already_member'
-          ? t('invite.already', { name: result.name })
-          : t('invite.pending'));
+      toast(result.status === 'already_member'
+        ? t('invite.already', { name: result.name })
+        : t('invite.pending'));
       await loadAlbum(state.album.album.id);
       state.sheet = { type: 'invite' };
       renderOverlay();

@@ -107,6 +107,22 @@ async function init() {
     )
   `);
   await client.execute('CREATE INDEX IF NOT EXISTS photos_album ON photos(album_id, created_at DESC)');
+
+  // migrations (safe to run on every boot)
+  for (const statement of [
+    "ALTER TABLE invites ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'",
+    'ALTER TABLE invites ADD COLUMN responded_at TEXT',
+    'ALTER TABLE users ADD COLUMN avatar_mime TEXT',
+    'ALTER TABLE users ADD COLUMN avatar_data BLOB',
+    'ALTER TABLE users ADD COLUMN avatar_updated_at TEXT',
+  ]) {
+    try {
+      await client.execute(statement);
+    } catch {
+      /* column already there */
+    }
+  }
+  await client.execute('CREATE INDEX IF NOT EXISTS invites_email ON invites(email, status)');
 }
 
 module.exports = { client, all, get, run, init, DATA_DIR, isRemote, url };

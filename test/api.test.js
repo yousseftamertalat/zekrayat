@@ -111,16 +111,51 @@ test('signup, album, invite, upload, gallery', async () => {
   const image = await api(album.body.photos[0].url);
   assert.equal(image.status, 200);
 
-  // the invited email gets the album automatically when it signs up
-  const friendCookie = (await json('/api/auth/signup', {
+  // an invited person is NOT dropped in: they get a pending invitation instead
+  const friendSignup = await json('/api/auth/signup', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'Mariam', email: 'friend@example.com', password: 'another-pass-1' }),
-  })).res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
-  const asFriend = await fetch(`${BASE}/api/albums`, { headers: { cookie: friendCookie } });
-  const friendAlbums = await asFriend.json();
-  assert.equal(friendAlbums.albums.length, 1);
-  assert.equal(friendAlbums.albums[0].name, 'دفعة 2026');
+  });
+  const friendCookie = friendSignup.res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const asFriend = () => fetch(`${BASE}/api/albums`, { headers: { cookie: friendCookie } }).then((r) => r.json());
+  const friendInvites = () => fetch(`${BASE}/api/invites`, { headers: { cookie: friendCookie } }).then((r) => r.json());
+
+  assert.equal((await asFriend()).albums.length, 0, 'no silent membership on signup');
+  const pending = await friendInvites();
+  assert.equal(pending.invites.length, 1);
+  assert.equal(pending.invites[0].album_name, 'دفعة 2026');
+
+  // accepting joins them
+  const accept = await fetch(`${BASE}/api/invites/${albumId}/accept`, { method: 'POST', headers: { cookie: friendCookie } });
+  assert.equal(accept.status, 200);
+  const afterAccept = await asFriend();
+  assert.equal(afterAccept.albums.length, 1);
+  assert.equal(afterAccept.albums[0].name, 'دفعة 2026');
+  assert.equal((await friendInvites()).invites.length, 0);
+
+  // declining leaves them out, and a declined invite never becomes a membership
+  const second = await json('/api/auth/signup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Omar', email: 'omar@example.com', password: 'another-pass-2' }),
+  });
+  const omarCookie = second.res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  const inviteOmar = await json(`/api/albums/${albumId}/invite`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ email: 'omar@example.com' }),
+  });
+  assert.equal(inviteOmar.body.status, 'invited', 'inviting an existing account still just invites');
+  const omarAlbumsBefore = await fetch(`${BASE}/api/albums`, { headers: { cookie: omarCookie } }).then((r) => r.json());
+  assert.equal(omarAlbumsBefore.albums.length, 0);
+
+  const decline = await fetch(`${BASE}/api/invites/${albumId}/decline`, { method: 'POST', headers: { cookie: omarCookie } });
+  assert.equal(decline.status, 200);
+  const omarAlbumsAfter = await fetch(`${BASE}/api/albums`, { headers: { cookie: omarCookie } }).then((r) => r.json());
+  assert.equal(omarAlbumsAfter.albums.length, 0, 'declined invite leaves no membership');
+  const omarInvites = await fetch(`${BASE}/api/invites`, { headers: { cookie: omarCookie } }).then((r) => r.json());
+  assert.equal(omarInvites.invites.length, 0);
 });
 
 test('logged-out requests are rejected', async () => {

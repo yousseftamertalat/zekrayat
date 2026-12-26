@@ -132,18 +132,14 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
   );
   const userId = Number(created.lastInsertRowid);
 
-  // Any invitation waiting for this email becomes a real membership now.
-  const pending = await all('SELECT album_id FROM invites WHERE email = ?', [email]);
-  for (const invite of pending) {
-    await run(
-      'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
-      [Number(invite.album_id), userId, 'member', now()],
-    );
-  }
-  await run('DELETE FROM invites WHERE email = ?', [email]);
+  // Invitations stay pending: the invited person accepts or declines them in the app.
+  const waiting = await get("SELECT COUNT(*) AS n FROM invites WHERE email = ? AND status = 'pending'", [email]);
 
   setSessionCookie(res, await createSession(userId));
-  res.status(201).json({ user: { id: userId, name, email }, joinedAlbums: pending.length });
+  res.status(201).json({
+    user: { id: userId, name, email, avatar_url: null },
+    pendingInvites: Number(waiting.n),
+  });
 }));
 
 app.post('/api/auth/login', wrap(async (req, res) => {
@@ -154,7 +150,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     return res.status(429).json({ error: 'محاولات كتير غلط. استنى ١٠ دقايق وجرب تاني.', code: 'RATE_LIMIT' });
   }
 
-  const user = await get('SELECT id, name, email, password_hash FROM users WHERE email = ?', [email]);
+  const user = await get('SELECT id, name, email, password_hash, avatar_updated_at FROM users WHERE email = ?', [email]);
   if (!user || !verifyPassword(password, user.password_hash)) {
     noteAttempt(key);
     return res.status(401).json({ error: 'الإيميل أو الباسورد غلط.', code: 'BAD_CREDENTIALS' });
@@ -162,7 +158,14 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 
   attempts.delete(key);
   setSessionCookie(res, await createSession(Number(user.id)));
-  res.json({ user: { id: Number(user.id), name: user.name, email: user.email } });
+  res.json({
+    user: {
+      id: Number(user.id),
+      name: user.name,
+      email: user.email,
+      avatar_url: user.avatar_updated_at ? `/api/users/${Number(user.id)}/avatar?v=${encodeURIComponent(user.avatar_updated_at)}` : null,
+    },
+  });
 }));
 
 app.post('/api/auth/logout', wrap(async (req, res) => {
@@ -251,7 +254,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
   if (!album) return;
 
   const members = await all(
-    `SELECT u.id, u.name, u.email, m.role, m.joined_at
+    `SELECT u.id, u.name, u.email, u.avatar_updated_at, m.role, m.joined_at
      FROM album_members m JOIN users u ON u.id = m.user_id
      WHERE m.album_id = ?
      ORDER BY CASE m.role WHEN 'owner' THEN 0 ELSE 1 END, m.joined_at`,
@@ -260,7 +263,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
 
   const photos = await all(
     `SELECT p.id, p.original_name, p.mime_type, p.size, p.caption, p.created_at,
-            u.id AS uploader_id, u.name AS uploader_name
+            u.id AS uploader_id, u.name AS uploader_name, u.avatar_updated_at AS uploader_avatar_at
      FROM photos p JOIN users u ON u.id = p.user_id
      WHERE p.album_id = ?
      ORDER BY p.created_at DESC, p.id DESC`,
@@ -268,13 +271,20 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
   );
 
   const invites = await all(
-    'SELECT email, created_at FROM invites WHERE album_id = ? ORDER BY created_at',
+    "SELECT email, created_at FROM invites WHERE album_id = ? AND status = 'pending' ORDER BY created_at",
     [album.id],
   );
 
   res.json({
     album,
-    members: members.map((m) => ({ ...m, id: Number(m.id) })),
+    members: members.map((m) => ({
+      id: Number(m.id),
+      name: m.name,
+      email: m.email,
+      role: m.role,
+      joined_at: m.joined_at,
+      avatar_url: m.avatar_updated_at ? `/api/users/${Number(m.id)}/avatar?v=${encodeURIComponent(m.avatar_updated_at)}` : null,
+    })),
     invites,
     photos: photos.map((p) => ({
       id: Number(p.id),
@@ -285,6 +295,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
       mime_type: p.mime_type,
       uploader_id: Number(p.uploader_id),
       uploader_name: p.uploader_name,
+      uploader_avatar_url: p.uploader_avatar_at ? `/api/users/${Number(p.uploader_id)}/avatar?v=${encodeURIComponent(p.uploader_avatar_at)}` : null,
     })),
   });
 }));
@@ -299,22 +310,117 @@ app.post('/api/albums/:id/invite', requireUser, wrap(async (req, res) => {
   }
 
   const invitee = await get('SELECT id, name FROM users WHERE email = ?', [email]);
-  if (invitee) {
-    if (await membership(album.id, Number(invitee.id))) {
-      return res.json({ status: 'already_member', email, name: invitee.name });
-    }
-    await run(
-      'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
-      [album.id, Number(invitee.id), 'member', now()],
-    );
-    return res.json({ status: 'added', email, name: invitee.name });
+  if (invitee && (await membership(album.id, Number(invitee.id)))) {
+    return res.json({ status: 'already_member', email, name: invitee.name });
   }
 
+  // Always a pending invitation, never a silent membership — even for someone
+  // who already has an account. They accept or decline it themselves.
   await run(
-    'INSERT INTO invites (album_id, email, invited_by, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+    `INSERT INTO invites (album_id, email, invited_by, created_at, status)
+     VALUES (?, ?, ?, ?, 'pending')
+     ON CONFLICT(album_id, email) DO UPDATE SET
+       status = 'pending', created_at = excluded.created_at, invited_by = excluded.invited_by, responded_at = NULL`,
     [album.id, email, req.user.id, now()],
   );
-  res.json({ status: 'invited', email });
+  res.json({ status: 'invited', email, name: invitee ? invitee.name : null });
+}));
+
+/* -------------------------------------------------------------- invitations */
+
+const inviteFields = `
+  i.album_id, i.created_at, i.email,
+  a.name AS album_name,
+  u.name AS owner_name,
+  (SELECT COUNT(*) FROM photos p WHERE p.album_id = i.album_id) AS photo_count,
+  (SELECT p.id FROM photos p WHERE p.album_id = i.album_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS cover_id
+`;
+
+app.get('/api/invites', requireUser, wrap(async (req, res) => {
+  const rows = await all(
+    `SELECT ${inviteFields}
+     FROM invites i
+     JOIN albums a ON a.id = i.album_id
+     JOIN users u ON u.id = i.invited_by
+     WHERE i.email = ? AND i.status = 'pending'
+     ORDER BY i.created_at DESC`,
+    [req.user.email],
+  );
+
+  res.json({
+    invites: rows.map((row) => ({
+      album_id: Number(row.album_id),
+      album_name: row.album_name,
+      owner_name: row.owner_name,
+      photo_count: Number(row.photo_count),
+      created_at: row.created_at,
+      cover_url: row.cover_id ? `/photos/${Number(row.cover_id)}` : null,
+    })),
+  });
+}));
+
+app.post('/api/invites/:albumId/accept', requireUser, wrap(async (req, res) => {
+  const albumId = Number(req.params.albumId);
+  const invite = await get(
+    "SELECT * FROM invites WHERE album_id = ? AND email = ? AND status = 'pending'",
+    [albumId, req.user.email],
+  );
+  if (!invite) return res.status(404).json({ error: 'العزومة مش موجودة.', code: 'INVITE_NOT_FOUND' });
+
+  await run(
+    'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+    [albumId, req.user.id, 'member', now()],
+  );
+  await run("UPDATE invites SET status = 'accepted', responded_at = ? WHERE album_id = ? AND email = ?", [now(), albumId, req.user.email]);
+
+  res.json({ ok: true, album_id: albumId });
+}));
+
+app.post('/api/invites/:albumId/decline', requireUser, wrap(async (req, res) => {
+  const albumId = Number(req.params.albumId);
+  const invite = await get(
+    "SELECT * FROM invites WHERE album_id = ? AND email = ? AND status = 'pending'",
+    [albumId, req.user.email],
+  );
+  if (!invite) return res.status(404).json({ error: 'العزومة مش موجودة.', code: 'INVITE_NOT_FOUND' });
+
+  await run("UPDATE invites SET status = 'declined', responded_at = ? WHERE album_id = ? AND email = ?", [now(), albumId, req.user.email]);
+  await run('DELETE FROM album_members WHERE album_id = ? AND user_id = ?', [albumId, req.user.id]);
+
+  res.json({ ok: true });
+}));
+
+/* ------------------------------------------------------------------ avatar */
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: Math.min(MAX_UPLOAD_BYTES, 6 * 1024 * 1024), files: 1 },
+  fileFilter: (req, file, cb) => cb(null, ALLOWED_TYPES.has(file.mimetype)),
+});
+
+app.post('/api/me/avatar', requireUser, avatarUpload.single('avatar'), wrap(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'اختار صورة.', code: 'NO_PHOTOS' });
+  const stamp = now();
+  await run('UPDATE users SET avatar_mime = ?, avatar_data = ?, avatar_updated_at = ? WHERE id = ?', [
+    req.file.mimetype,
+    req.file.buffer,
+    stamp,
+    req.user.id,
+  ]);
+  res.json({ ok: true, avatar_url: `/api/users/${req.user.id}/avatar?v=${encodeURIComponent(stamp)}` });
+}));
+
+app.delete('/api/me/avatar', requireUser, wrap(async (req, res) => {
+  await run('UPDATE users SET avatar_mime = NULL, avatar_data = NULL, avatar_updated_at = NULL WHERE id = ?', [req.user.id]);
+  res.json({ ok: true });
+}));
+
+app.get('/api/users/:id/avatar', requireUser, wrap(async (req, res) => {
+  const row = await get('SELECT avatar_mime, avatar_data FROM users WHERE id = ?', [Number(req.params.id)]);
+  if (!row || !row.avatar_data) return res.status(404).json({ error: 'مفيش صورة.', code: 'PHOTO_NOT_FOUND' });
+  res.setHeader('Content-Type', row.avatar_mime || 'image/jpeg');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(Buffer.from(row.avatar_data));
 }));
 
 /* ------------------------------------------------------------------ uploads */
