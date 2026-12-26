@@ -190,15 +190,18 @@ function viewAuth() {
           <button role="tab" class="${signup ? 'active' : ''}" data-action="tab" data-mode="signup">${t('auth.signup')}</button>
         </div>
 
-        <form id="auth-form" novalidate>
+        <form id="auth-form" novalidate autocomplete="${signup ? 'off' : 'on'}">
           ${signup ? `
             <div class="field">
               <label for="name">${t('auth.name')}</label>
-              <input id="name" name="name" type="text" autocomplete="name" placeholder="${t('auth.namePlaceholder')}" />
+              <input id="name" name="name" type="text" autocomplete="off" autocapitalize="words"
+                placeholder="${t('auth.namePlaceholder')}" />
             </div>` : ''}
           <div class="field">
             <label for="email">${t('auth.email')}</label>
-            <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" dir="ltr" />
+            <input id="email" name="email" type="email" autocomplete="${signup ? 'off' : 'username'}"
+              autocapitalize="off" autocorrect="off" spellcheck="false"
+              placeholder="you@example.com" dir="ltr" />
           </div>
           <div class="field">
             <label for="password">${t('auth.password')}</label>
@@ -769,6 +772,9 @@ function renderApp() {
   } else {
     root.innerHTML = appbar() + (state.view === 'album' ? viewAlbum() : viewAlbums());
   }
+  // a fresh signup form every time: nothing from a previous person stays in it
+  const authForm = root.querySelector('#auth-form');
+  if (authForm) authForm.reset();
   hydrateImages(root);
 }
 
