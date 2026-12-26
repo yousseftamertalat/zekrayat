@@ -1580,7 +1580,9 @@ html[dir='rtl'] .appbar .wordmark { padding: 0 10px 0 15px; }
 .auth {
   display: block;
   min-height: 100dvh;
-  padding: 0 0 calc(28px + env(safe-area-inset-bottom));
+  /* the hero figure rises past its own card edge by design; without room above
+     it the crown was cut flat by the top of the viewport */
+  padding: 36px 0 calc(28px + env(safe-area-inset-bottom));
   background: var(--bg);
 }
 .auth-card { width: 100%; max-width: 560px; margin: 0 auto; padding: 0; }
@@ -2003,8 +2005,11 @@ html[data-theme='light'] .charhero {
 .charhero img.char {
   position: absolute;
   bottom: 0;
-  left: 50%;
-  margin-left: -37.5%;   /* centre: the image is 3:4, so half of 75% of the height */
+  /* centred by equal auto margins rather than a percentage offset: the image's
+     width follows its height, so a fixed -37.5% margin drifted right as the
+     figure grew and crowded the pill on a 360 screen */
+  inset-inline: 0;
+  margin-inline: auto;
   height: 100%;
   width: auto;
   display: block;
