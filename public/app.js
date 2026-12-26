@@ -151,12 +151,11 @@ function serverMessage(data) {
 /* ---------------------------------------------------------------- markup */
 
 function appbar() {
-  const onAlbums = state.view === 'albums';
   return `
     <header class="appbar">
       <a class="wordmark" href="#/" aria-label="${t('app.name')}">
         <img class="brand-mark" src="/icons/logo-mark.png" alt="" width="26" height="26" />
-        ${t('app.name')}
+        <span>${t('app.name')}</span>
       </a>
       <span class="spacer"></span>
       <div class="appbar-actions">
@@ -165,7 +164,6 @@ function appbar() {
             ${icon('mail')}
             <span class="badge">${AR(state.invites.length)}</span>
           </button>` : ''}
-        ${onAlbums ? `<button class="btn-icon accent" data-action="new-album" aria-label="${t('albums.new')}">${icon('plus')}</button>` : ''}
         <button class="btn-icon" data-action="account" aria-label="${t('sheet.account.title')}">
           ${avatarHtml(state.user)}
         </button>
@@ -176,44 +174,75 @@ function appbar() {
 
 function viewAuth() {
   const signup = state.authMode === 'signup';
+  const light = document.documentElement.dataset.theme === 'light';
+  const arrow = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>';
+  const sun = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>';
+  const moon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg>';
+
   return `
     <div class="auth">
       <div class="auth-card view">
-        <div class="auth-brand">
-          <div class="mark"><img src="/icons/logo-mark.png" alt="${t('app.name')}" /></div>
-          <h1>${signup ? t('auth.signupTitle') : t('auth.loginTitle')}</h1>
-          <p>${signup ? t('auth.signupSub') : t('auth.loginSub')}</p>
+        <div class="hero">
+          <div class="plate"></div>
+          <img class="photo" src="/img/hero.jpg" alt="" />
+          <div class="veil"></div>
+          <div class="top">
+            <div class="chip">
+              <img src="/icons/logo-mark.png" alt="" width="26" height="26" />
+              <span>${t('app.name')}</span>
+            </div>
+            <button class="icon-btn" type="button" data-action="set-theme"
+              data-value="${light ? 'dark' : 'light'}" aria-label="${t('settings.theme')}">
+              ${light ? moon : sun}
+            </button>
+          </div>
+          <div class="bottom">
+            <div class="dots"><i></i><i></i><i class="on"></i></div>
+            <p class="cap">${t('auth.heroCap')}</p>
+          </div>
         </div>
 
-        <div class="segmented" role="tablist">
-          <button role="tab" class="${signup ? '' : 'active'}" data-action="tab" data-mode="login">${t('auth.login')}</button>
-          <button role="tab" class="${signup ? 'active' : ''}" data-action="tab" data-mode="signup">${t('auth.signup')}</button>
-        </div>
+        <div class="auth-body">
+          <p class="eyebrow">${signup ? t('auth.eyebrowSignup') : t('auth.eyebrowLogin')}</p>
+          <h1 class="display">${signup ? t('auth.signupTitle') : t('auth.loginTitle')}</h1>
+          <p class="lede">${signup ? t('auth.signupSub') : t('auth.loginSub')}</p>
 
-        <form id="auth-form" novalidate autocomplete="${signup ? 'off' : 'on'}">
-          ${signup ? `
+          <div class="segmented" role="tablist">
+            <button type="button" role="tab" class="${signup ? '' : 'active'}" data-action="tab" data-mode="login">${t('auth.login')}</button>
+            <button type="button" role="tab" class="${signup ? 'active' : ''}" data-action="tab" data-mode="signup">${t('auth.signup')}</button>
+          </div>
+
+          <form id="auth-form" novalidate autocomplete="${signup ? 'off' : 'on'}">
+            ${signup ? `
+              <div class="field">
+                <label for="name">${t('auth.name')}</label>
+                <input id="name" name="name" type="text" autocomplete="off" autocapitalize="words"
+                  placeholder="${t('auth.namePlaceholder')}" />
+              </div>` : ''}
             <div class="field">
-              <label for="name">${t('auth.name')}</label>
-              <input id="name" name="name" type="text" autocomplete="off" autocapitalize="words"
-                placeholder="${t('auth.namePlaceholder')}" />
-            </div>` : ''}
-          <div class="field">
-            <label for="email">${t('auth.email')}</label>
-            <input id="email" name="email" type="email" autocomplete="${signup ? 'off' : 'username'}"
-              autocapitalize="off" autocorrect="off" spellcheck="false"
-              placeholder="you@example.com" dir="ltr" />
-          </div>
-          <div class="field">
-            <label for="password">${t('auth.password')}</label>
-            <input id="password" name="password" type="password"
-              autocomplete="${signup ? 'new-password' : 'current-password'}"
-              placeholder="${signup ? t('auth.passwordHint') : '••••••••'}" dir="ltr" />
-          </div>
-          <div class="form-error" id="auth-error"></div>
-          <button class="btn btn-primary auth-submit" type="submit">
-            ${signup ? t('auth.submitSignup') : t('auth.submitLogin')}
-          </button>
-        </form>
+              <label for="email">${t('auth.email')}</label>
+              <input id="email" name="email" type="email" autocomplete="${signup ? 'off' : 'username'}"
+                autocapitalize="off" autocorrect="off" spellcheck="false"
+                placeholder="you@example.com" dir="ltr" />
+            </div>
+            <div class="field">
+              <label for="password">${t('auth.password')}</label>
+              <input id="password" name="password" type="password"
+                autocomplete="${signup ? 'new-password' : 'current-password'}"
+                placeholder="${signup ? t('auth.passwordHint') : '••••••••'}" dir="ltr" />
+            </div>
+            <div class="form-error" id="auth-error"></div>
+            <button class="btn btn-primary auth-submit" type="submit">
+              <span class="cta-arrow">${arrow}</span>
+              ${signup ? t('auth.submitSignup') : t('auth.submitLogin')}
+            </button>
+          </form>
+
+          <p class="auth-foot">
+            ${signup ? t('auth.footLogin') : t('auth.footSignup')}
+            <button type="button" data-action="tab" data-mode="${signup ? 'login' : 'signup'}">${signup ? t('auth.login') : t('auth.footSignupCta')}</button>
+          </p>
+        </div>
       </div>
     </div>
   `;
@@ -244,20 +273,36 @@ function albumCard(album) {
   `;
 }
 
+/**
+ * Arabic counts three ways: one, two, then the 3-10 plural, then the 11+ singular.
+ * A single '{n} ألبوم' string cannot say all of that, so the label is built here.
+ */
+function pluralCount(n, kind) {
+  const one = kind === 'album' ? t('count.albumOne') : t('count.photoOne');
+  if (lang === 'ar') {
+    const two = kind === 'album' ? 'ألبومان' : 'صورتان';
+    const few = kind === 'album' ? 'ألبومات' : 'صور';
+    const many = kind === 'album' ? 'ألبوماً' : 'صورةً';
+    if (n === 1) return one;
+    if (n === 2) return two;
+    return `${AR(n)} ${n >= 3 && n <= 10 ? few : many}`;
+  }
+  return n === 1 ? one : `${AR(n)} ${kind === 'album' ? 'albums' : 'photos'}`;
+}
+
 function viewAlbums() {
   const albums = state.albums;
   const photos = albums.reduce((sum, a) => sum + a.photo_count, 0);
+  const summary = albums.length
+    ? `${pluralCount(albums.length, 'album')} · ${pluralCount(photos, 'photo')}`
+    : t('albums.empty');
 
   return `
     <main class="main">
-      <div class="shell view">
-        <header class="page-head">
-          <div class="titles">
-            <h1 class="page-title">${t('albums.title')}</h1>
-            <p class="page-sub">${albums.length
-              ? `${albums.length === 1 ? t('count.albumOne') : t('count.album', { n: AR(albums.length) })} · ${photos === 1 ? t('count.photoOne') : t('count.photo', { n: AR(photos) })}`
-              : t('albums.empty')}</p>
-          </div>
+      <div class="shell view albums-screen">
+        <header class="albums-head">
+          <p class="eyebrow">${summary}</p>
+          <h1 class="display">${t('albums.title')}</h1>
         </header>
 
         ${albums.length ? `
@@ -271,6 +316,10 @@ function viewAlbums() {
           </div>
         `}
       </div>
+      ${albums.length ? `
+        <button class="fab" data-action="new-album">
+          ${icon('plus', 'sm')}<span>${t('albums.new')}</span>
+        </button>` : ''}
     </main>
   `;
 }
