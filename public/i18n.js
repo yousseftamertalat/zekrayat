@@ -79,13 +79,13 @@ const I18N = {
 
     /* invite sheet */
     'sheet.invite.title': 'اعزم زميل',
-    'sheet.invite.sub': 'لو عنده حساب هيدخل الألبوم على طول. لو لسه، العزومة بتستناه وأول ما يسجّل بيدخل لوحده.',
+    'sheet.invite.sub': 'ابعتله عزومة، وهو اللي يقرر يقبلها ولا يعتذر. محدش بيدخل الألبوم غير لما يقبل.',
     'field.inviteEmail': 'إيميله',
     'action.sendInvite': 'ابعت العزومة',
     'sheet.invite.inAlbum': 'في الألبوم',
     'tag.owner': 'صاحب الألبوم',
     'tag.pending': 'معزوم',
-    'member.waiting': 'مستني يعمل حساب',
+    'member.waiting': 'مستني يقبل العزومة',
 
     /* upload sheet */
     'sheet.upload.title': 'ارفع صور',
@@ -135,7 +135,7 @@ const I18N = {
     'toast.installed': 'التطبيق اتثبت على جهازك',
     'toast.installing': 'تمام، بنثبّت التطبيق…',
     'invite.already': '{name} عضو أصلاً',
-    'invite.pending': 'العزومة اتبعتت، ومستنية يقبل.',
+    'invite.pending': 'العزومة اتبعتت، ومستنية موافقته.',
 
     /* errors */
     'err.generic': 'حصل خطأ، جرب تاني.',
@@ -239,13 +239,13 @@ const I18N = {
 
     /* invite sheet */
     'sheet.invite.title': 'Invite a friend',
-    'sheet.invite.sub': 'If they have an account they join right away. If not, the invite waits for them and they join the moment they sign up.',
+    'sheet.invite.sub': 'Send an invitation. They decide whether to accept it, and nobody joins the album until they do.',
     'field.inviteEmail': 'Their email',
     'action.sendInvite': 'Send invite',
     'sheet.invite.inAlbum': 'In this album',
     'tag.owner': 'Owner',
     'tag.pending': 'Invited',
-    'member.waiting': 'Waiting to sign up',
+    'member.waiting': 'Waiting to accept',
 
     /* upload sheet */
     'sheet.upload.title': 'Upload photos',

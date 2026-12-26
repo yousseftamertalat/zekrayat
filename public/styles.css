@@ -1300,3 +1300,7 @@ body {
   .invite-row { flex-wrap: wrap; }
   .invite-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* keep a long meta line on one row inside a half-width card */
+.card-meta { flex-wrap: nowrap; overflow: hidden; }
+.card-meta > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
