@@ -220,7 +220,7 @@ function albumCard(album) {
     album.photo_count === 1 ? t('count.photoOne') : t('count.photo', { n: AR(album.photo_count) }),
     album.member_count === 1 ? t('count.memberOne') : t('count.member', { n: AR(album.member_count) }),
   ];
-  if (album.owner_name) meta.push(album.owner_name);
+  // the owner already shows inside the album; the card stays on two facts
 
   return `
     <a class="card" href="#/albums/${album.id}">
