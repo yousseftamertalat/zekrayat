@@ -6,7 +6,7 @@
    Bump VERSION on a release that changes the shell files.
    ========================================================================== */
 
-const VERSION = 'v6';
+const VERSION = 'v10';
 const SHELL_CACHE = `zekrayat-shell-${VERSION}`;
 const MEDIA_CACHE = `zekrayat-media-${VERSION}`;
 
@@ -24,6 +24,8 @@ const SHELL = [
   '/icons/apple-touch-icon.png',
   '/icons/logo-mark.png',
   '/icons/favicon-48.png',
+  '/img/char/rest.webp',
+  '/img/char/peek.webp',
 ];
 
 const OFFLINE_HTML = `<!doctype html>

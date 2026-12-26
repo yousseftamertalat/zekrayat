@@ -185,10 +185,7 @@ function viewAuth() {
   return `
     <div class="auth">
       <div class="auth-card view">
-        <div class="hero">
-          <div class="plate"></div>
-          <img class="photo" src="/img/hero.jpg" alt="" />
-          <div class="veil"></div>
+        <div class="charhero">
           <div class="top">
             <div class="chip">
               <img src="/icons/logo-mark.png" alt="" width="26" height="26" />
@@ -199,10 +196,11 @@ function viewAuth() {
               ${light ? moon : sun}
             </button>
           </div>
-          <div class="bottom">
-            <div class="dots"><i></i><i></i><i class="on"></i></div>
-            <p class="cap">${t('auth.heroCap')}</p>
-          </div>
+          <img class="char char-rest float" src="/img/char/rest.webp" alt="" draggable="false" />
+          <img class="char char-peek float" src="/img/char/peek.webp" alt="" draggable="false" />
+          <span class="char-badge" aria-hidden="true">
+            <img src="/icons/logo-mark.png" alt="" width="96" height="96" />
+          </span>
         </div>
 
         <div class="auth-body">
@@ -830,6 +828,21 @@ function lightbox() {
   `;
 }
 
+/* The rest pose is his own portrait; the peek pose is the same character with
+   his hands over his eyes. Typing a password is the moment he looks away. */
+function initCharStates(scope) {
+  const stage = scope.querySelector('.charhero');
+  if (!stage) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sync = (el) => {
+    if (calm) return;
+    if (el && el.type === 'password') stage.classList.add('is-peek');
+    else stage.classList.remove('is-peek');
+  };
+  scope.addEventListener('focusin', (e) => sync(e.target));
+  scope.addEventListener('focusout', () => setTimeout(() => sync(document.activeElement), 0));
+}
+
 /* ---------------------------------------------------------------- render */
 
 async function copyText(text) {
@@ -880,6 +893,7 @@ function renderApp() {
   // a fresh signup form every time: nothing from a previous person stays in it
   const authForm = root.querySelector('#auth-form');
   if (authForm) authForm.reset();
+  if (root.querySelector('.charhero')) initCharStates(root);
   hydrateImages(root);
 }
 
