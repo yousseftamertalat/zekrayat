@@ -9,12 +9,39 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    // paint the right theme and direction before the first frame
+    (function () {
+      var lang = localStorage.getItem('zk.lang') || ((navigator.language || 'ar').toLowerCase().indexOf('ar') === 0 ? 'ar' : 'en');
+      var pref = localStorage.getItem('zk.theme') || 'system';
+      var dark = pref === 'dark' || (pref === 'system' && !window.matchMedia('(prefers-color-scheme: light)').matches);
+      var root = document.documentElement;
+      root.lang = lang;
+      root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+      root.dataset.theme = dark ? 'dark' : 'light';
+      root.dataset.themePref = pref;
+    })();
+  </script>
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23FF5C7A'/%3E%3Ccircle cx='16' cy='17' r='6' fill='none' stroke='%23180608' stroke-width='2.2'/%3E%3Crect x='9' y='9' width='4' height='2.4' rx='1.2' fill='%23180608'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+
+  <meta name="application-name" content="ذكرياتنا" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="ذكرياتنا" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="color-scheme" content="dark" />
 </head>
 <body>
+  <div id="offline-bar" class="offline-bar" role="status" aria-live="polite">
+    مفيش نت دلوقتي — بتشوف اللي محفوظ على جهازك.
+  </div>
   <div id="app"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

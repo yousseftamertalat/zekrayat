@@ -90,7 +90,7 @@ app.use(wrap(async (req, res, next) => {
 }));
 
 function requireUser(req, res, next) {
-  if (!req.user) return res.status(401).json({ error: 'لازم تسجل دخول الأول.' });
+  if (!req.user) return res.status(401).json({ error: 'لازم تسجل دخول الأول.', code: 'AUTH_REQUIRED' });
   next();
 }
 
@@ -119,11 +119,11 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase();
   const password = String(req.body?.password ?? '');
 
-  if (name.length < 2) return res.status(400).json({ error: 'اكتب اسمك (حرفين على الأقل).', field: 'name' });
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', field: 'email' });
-  if (password.length < 8) return res.status(400).json({ error: 'الباسورد لازم ٨ حروف أو أكتر.', field: 'password' });
+  if (name.length < 2) return res.status(400).json({ error: 'اكتب اسمك (حرفين على الأقل).', code: 'NAME_SHORT', field: 'name' });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', code: 'EMAIL_INVALID', field: 'email' });
+  if (password.length < 8) return res.status(400).json({ error: 'الباسورد لازم ٨ حروف أو أكتر.', code: 'PASSWORD_SHORT', field: 'password' });
   if (await get('SELECT id FROM users WHERE email = ?', [email])) {
-    return res.status(409).json({ error: 'الإيميل ده متسجل قبل كده، جرب تسجل دخول.', field: 'email' });
+    return res.status(409).json({ error: 'الإيميل ده متسجل قبل كده، جرب تسجل دخول.', code: 'EMAIL_TAKEN', field: 'email' });
   }
 
   const created = await run(
@@ -151,13 +151,13 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const password = String(req.body?.password ?? '');
   const key = `${req.ip}|${email}`;
   if (tooManyAttempts(key)) {
-    return res.status(429).json({ error: 'محاولات كتير غلط. استنى ١٠ دقايق وجرب تاني.' });
+    return res.status(429).json({ error: 'محاولات كتير غلط. استنى ١٠ دقايق وجرب تاني.', code: 'RATE_LIMIT' });
   }
 
   const user = await get('SELECT id, name, email, password_hash FROM users WHERE email = ?', [email]);
   if (!user || !verifyPassword(password, user.password_hash)) {
     noteAttempt(key);
-    return res.status(401).json({ error: 'الإيميل أو الباسورد غلط.' });
+    return res.status(401).json({ error: 'الإيميل أو الباسورد غلط.', code: 'BAD_CREDENTIALS' });
   }
 
   attempts.delete(key);
@@ -206,11 +206,11 @@ async function membership(albumId, userId) {
 async function loadAlbum(req, res) {
   const row = await get(`SELECT ${albumFields} FROM albums a WHERE a.id = ?`, [Number(req.params.id)]);
   if (!row) {
-    res.status(404).json({ error: 'الألبوم مش موجود.' });
+    res.status(404).json({ error: 'الألبوم مش موجود.', code: 'ALBUM_NOT_FOUND' });
     return null;
   }
   if (!(await membership(Number(row.id), req.user.id))) {
-    res.status(403).json({ error: 'مش عضو في الألبوم ده.' });
+    res.status(403).json({ error: 'مش عضو في الألبوم ده.', code: 'NOT_MEMBER' });
     return null;
   }
   return shapeAlbum(row);
@@ -230,7 +230,7 @@ app.get('/api/albums', requireUser, wrap(async (req, res) => {
 app.post('/api/albums', requireUser, wrap(async (req, res) => {
   const name = String(req.body?.name ?? '').trim().slice(0, 80);
   const description = String(req.body?.description ?? '').trim().slice(0, 300) || null;
-  if (name.length < 2) return res.status(400).json({ error: 'اكتب اسم للألبوم.', field: 'name' });
+  if (name.length < 2) return res.status(400).json({ error: 'اكتب اسم للألبوم.', code: 'ALBUM_NAME_SHORT', field: 'name' });
 
   const created = await run(
     'INSERT INTO albums (name, description, owner_id, created_at) VALUES (?, ?, ?, ?)',
@@ -295,7 +295,7 @@ app.post('/api/albums/:id/invite', requireUser, wrap(async (req, res) => {
 
   const email = String(req.body?.email ?? '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) {
-    return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', field: 'email' });
+    return res.status(400).json({ error: 'الإيميل مش مكتوب صح.', code: 'EMAIL_INVALID', field: 'email' });
   }
 
   const invitee = await get('SELECT id, name FROM users WHERE email = ?', [email]);
@@ -335,7 +335,7 @@ app.post(
 
     const files = req.files || [];
     if (!files.length) {
-      return res.status(400).json({ error: 'مفيش صور مرفوعة (JPG أو PNG أو WebP أو GIF).' });
+      return res.status(400).json({ error: 'مفيش صور مرفوعة (JPG أو PNG أو WebP أو GIF).', code: 'NO_PHOTOS' });
     }
 
     const caption = String(req.body?.caption ?? '').trim().slice(0, 300) || null;
@@ -374,9 +374,9 @@ app.post(
 
 app.get('/photos/:id', requireUser, wrap(async (req, res) => {
   const photo = await get('SELECT id, album_id, mime_type, data FROM photos WHERE id = ?', [Number(req.params.id)]);
-  if (!photo) return res.status(404).json({ error: 'الصورة مش موجودة.' });
+  if (!photo) return res.status(404).json({ error: 'الصورة مش موجودة.', code: 'PHOTO_NOT_FOUND' });
   if (!(await membership(Number(photo.album_id), req.user.id))) {
-    return res.status(403).json({ error: 'مش عضو في الألبوم ده.' });
+    return res.status(403).json({ error: 'مش عضو في الألبوم ده.', code: 'NOT_MEMBER' });
   }
 
   const bytes = Buffer.from(photo.data);
@@ -394,9 +394,9 @@ app.delete('/api/albums/:id/photos/:photoId', requireUser, wrap(async (req, res)
     Number(req.params.photoId),
     album.id,
   ]);
-  if (!photo) return res.status(404).json({ error: 'الصورة مش موجودة.' });
+  if (!photo) return res.status(404).json({ error: 'الصورة مش موجودة.', code: 'PHOTO_NOT_FOUND' });
   if (Number(photo.user_id) !== req.user.id && album.owner_id !== req.user.id) {
-    return res.status(403).json({ error: 'مش مسموح تمسح الصورة دي.' });
+    return res.status(403).json({ error: 'مش مسموح تمسح الصورة دي.', code: 'PHOTO_DELETE_FORBIDDEN' });
   }
 
   await run('DELETE FROM photos WHERE id = ?', [Number(photo.id)]);
@@ -407,7 +407,7 @@ app.delete('/api/albums/:id', requireUser, wrap(async (req, res) => {
   const album = await loadAlbum(req, res);
   if (!album) return;
   if (album.owner_id !== req.user.id) {
-    return res.status(403).json({ error: 'صاحب الألبوم بس اللي يقدر يمسحه.' });
+    return res.status(403).json({ error: 'صاحب الألبوم بس اللي يقدر يمسحه.', code: 'ALBUM_DELETE_FORBIDDEN' });
   }
 
   await run('DELETE FROM photos WHERE album_id = ?', [album.id]);
@@ -434,13 +434,12 @@ app.get('*', (req, res, next) => {
 
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
-    const message = err.code === 'LIMIT_FILE_SIZE'
-      ? `الصورة أكبر من ${MAX_UPLOAD_MB} ميجا.`
-      : 'مش قادر أرفع الملفات دي.';
-    return res.status(400).json({ error: message });
+    const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+    const message = tooLarge ? `الصورة أكبر من ${MAX_UPLOAD_MB} ميجا.` : 'مش قادر أرفع الملفات دي.';
+    return res.status(400).json({ error: message, code: tooLarge ? 'TOO_LARGE' : 'SERVER_ERROR' });
   }
   console.error(err);
-  res.status(500).json({ error: 'حصل خطأ عندنا، جرب تاني.' });
+  res.status(500).json({ error: 'حصل خطأ عندنا، جرب تاني.', code: 'SERVER_ERROR' });
 });
 
 module.exports = app;

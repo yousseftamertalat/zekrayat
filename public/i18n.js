@@ -1,0 +1,380 @@
+'use strict';
+
+/* ============================================================================
+   ذكرياتنا / Zekrayat — strings
+   One table per language. No user-facing text lives anywhere else.
+   ========================================================================== */
+
+const I18N = {
+  ar: {
+    'app.name': 'ذكرياتنا',
+    'app.tagline': 'ألبومات صور مشتركة بين الأصحاب والزمايل: كل واحد بحسابه، وكل الصور والذكريات في مكان واحد.',
+
+    'time.now': 'دلوقتي',
+
+    /* welcome */
+    'welcome.hi': 'أهلاً يا {name}',
+    'welcome.sub': 'دي أول مرة ليك هنا. خلينا نبدأ بحاجة تفضل معاك.',
+    'welcome.album': 'اعمل أول ألبوم',
+    'welcome.invite': 'اعزم زميل',
+    'welcome.skip': 'تخطي',
+    'welcome.needAlbum': 'اعمل ألبوم الأول، وبعدها اعزم اللي تحبهم.',
+
+    /* auth */
+    'auth.signupTitle': 'اعمل حسابك',
+    'auth.loginTitle': 'أهلاً بيك تاني',
+    'auth.signupSub': 'حسابك لوحدك، والألبومات بتشاركها مع اللي تحبهم.',
+    'auth.loginSub': 'سجّل دخول تكمل صورك وذكرياتك.',
+    'auth.login': 'دخول',
+    'auth.signup': 'حساب جديد',
+    'auth.name': 'الاسم',
+    'auth.email': 'الإيميل',
+    'auth.password': 'الباسورد',
+    'auth.namePlaceholder': 'يوسف',
+    'auth.passwordHint': '٨ حروف على الأقل',
+    'auth.submitSignup': 'اعمل الحساب',
+    'auth.submitLogin': 'دخول',
+
+    /* albums list */
+    'albums.title': 'ألبوماتك',
+    'albums.empty': 'لسه مفيش ألبومات',
+    'albums.summary': '{albums} ألبوم · {photos} صورة',
+    'albums.emptyTitle': 'ابدأ أول ألبوم',
+    'albums.emptyBody': 'اجمع صوركم وذكرياتكم في مكان واحد، وابعت العزومة لزمايلك.',
+    'albums.new': 'ألبوم جديد',
+
+    /* counts */
+    'count.photoOne': 'صورة واحدة',
+    'count.photo': '{n} صورة',
+    'count.memberOne': 'عضو واحد',
+    'count.member': '{n} أعضاء',
+
+    /* album */
+    'album.created': 'اتعمل {when}',
+    'album.upload': 'ارفع صور',
+    'album.invite': 'اعزم زميل',
+    'album.emptyTitle': 'الألبوم فاضي',
+    'album.emptyBody': 'ارفع أول صورة، وابعت العزومة لزمايلك يشاركوا معاك.',
+
+    /* new album sheet */
+    'sheet.newAlbum.title': 'ألبوم جديد',
+    'sheet.newAlbum.sub': 'اسم بسيط يفتكركم بالذكريات اللي جواه.',
+    'field.albumName': 'اسم الألبوم',
+    'ph.albumName': 'دفعة ٢٠٢٦',
+    'field.albumDesc': 'وصف — اختياري',
+    'ph.albumDesc': 'صور الترم والطلعات كلها في مكان واحد',
+    'action.createAlbum': 'اعمل الألبوم',
+
+    /* invite sheet */
+    'sheet.invite.title': 'اعزم زميل',
+    'sheet.invite.sub': 'لو عنده حساب هيدخل الألبوم على طول. لو لسه، العزومة بتستناه وأول ما يسجّل بيدخل لوحده.',
+    'field.inviteEmail': 'إيميله',
+    'action.sendInvite': 'ابعت العزومة',
+    'sheet.invite.inAlbum': 'في الألبوم',
+    'tag.owner': 'صاحب الألبوم',
+    'tag.pending': 'معزوم',
+    'member.waiting': 'مستني يعمل حساب',
+
+    /* upload sheet */
+    'sheet.upload.title': 'ارفع صور',
+    'sheet.upload.sub': 'تقدر تختار كذا صورة مرة واحدة — JPG أو PNG أو WebP، لحد {mb} ميجا للصورة.',
+    'upload.pick': 'اختار صور من جهازك',
+    'field.caption': 'تعليق — اختياري',
+    'ph.caption': 'أول يوم ترم',
+    'upload.preparing': 'بنجهّز الصور…',
+    'upload.uploading': 'بيرفع…',
+    'upload.saving': 'بنحفظ…',
+    'action.upload': 'ارفع',
+    'picker.remove': 'شيل الصورة',
+
+    /* account sheet */
+    'sheet.account.title': 'حسابي',
+    'action.logout': 'خروج',
+    'install.title': 'ثبّت التطبيق',
+    'install.body': 'أيقونة على الشاشة الرئيسية، ويفتح لوحده من غير المتصفح.',
+    'settings.title': 'المظهر واللغة',
+    'settings.theme': 'المظهر',
+    'settings.lang': 'اللغة',
+    'theme.system': 'النظام',
+    'theme.light': 'فاتح',
+    'theme.dark': 'غامق',
+
+    /* confirms */
+    'confirm.album.title': 'تمسح الألبوم؟',
+    'confirm.album.body': 'كل الصور اللي جواه هتتمسح معاه، ومش هينفع نرجّعها.',
+    'confirm.album.ok': 'امسح الألبوم',
+    'confirm.photo.title': 'تمسح الصورة؟',
+    'confirm.photo.body': 'الصورة هتتشال من الألبوم نهائي.',
+    'confirm.photo.ok': 'امسح',
+    'action.cancel': 'إلغاء',
+    'action.close': 'قفل',
+
+    /* lightbox */
+    'lightbox.open': 'افتح الصورة',
+    'lightbox.prev': 'السابق',
+    'lightbox.next': 'التالي',
+    'lightbox.delete': 'حذف',
+
+    /* toasts */
+    'toast.uploaded': 'الصور اترفعت',
+    'toast.photoDeleted': 'الصورة اتمسحت',
+    'toast.albumDeleted': 'الألبوم اتمسح',
+    'toast.albumReady': 'الألبوم جاهز',
+    'toast.installed': 'التطبيق اتثبت على جهازك',
+    'toast.installing': 'تمام، بنثبّت التطبيق…',
+    'toast.joined': 'اتضفت لـ {n} ألبوم كانوا عازمينك',
+    'invite.added': '{name} بقى في الألبوم',
+    'invite.already': '{name} عضو أصلاً',
+    'invite.pending': 'العزومة محفوظة، هيدخل أول ما يعمل حساب',
+
+    /* errors */
+    'err.generic': 'حصل خطأ، جرب تاني.',
+    'err.offline': 'مفيش نت دلوقتي. جرّب تاني أول ما الاتصال يرجع.',
+    'err.upload': 'مقدرناش نرفع الصور، جرب تاني.',
+    'err.network': 'الشبكة قطعت، جرب تاني.',
+    'err.pickOne': 'اختار صورة واحدة على الأقل.',
+    'err.tooBig': 'الصورة "{name}" أكبر من {mb} ميجا.',
+    'offline.bar': 'مفيش نت دلوقتي — بتشوف اللي محفوظ على جهازك.',
+
+    /* server error codes */
+    'server.AUTH_REQUIRED': 'لازم تسجل دخول الأول.',
+    'server.NAME_SHORT': 'اكتب اسمك (حرفين على الأقل).',
+    'server.EMAIL_INVALID': 'الإيميل مش مكتوب صح.',
+    'server.PASSWORD_SHORT': 'الباسورد لازم ٨ حروف أو أكتر.',
+    'server.EMAIL_TAKEN': 'الإيميل ده متسجل قبل كده، جرب تسجل دخول.',
+    'server.RATE_LIMIT': 'محاولات كتير غلط. استنى ١٠ دقايق وجرب تاني.',
+    'server.BAD_CREDENTIALS': 'الإيميل أو الباسورد غلط.',
+    'server.ALBUM_NOT_FOUND': 'الألبوم مش موجود.',
+    'server.NOT_MEMBER': 'مش عضو في الألبوم ده.',
+    'server.ALBUM_NAME_SHORT': 'اكتب اسم للألبوم.',
+    'server.NO_PHOTOS': 'مفيش صور مرفوعة (JPG أو PNG أو WebP أو GIF).',
+    'server.PHOTO_NOT_FOUND': 'الصورة مش موجودة.',
+    'server.PHOTO_DELETE_FORBIDDEN': 'مش مسموح تمسح الصورة دي.',
+    'server.ALBUM_DELETE_FORBIDDEN': 'صاحب الألبوم بس اللي يقدر يمسحه.',
+    'server.TOO_LARGE': 'الصورة أكبر من الحد المسموح.',
+    'server.SERVER_ERROR': 'حصل خطأ عندنا، جرب تاني.',
+  },
+
+  en: {
+    'app.name': 'Zekrayat',
+    'app.tagline': 'Shared photo albums for friends and classmates: everyone on their own account, every photo in one place.',
+
+    'time.now': 'just now',
+
+    /* welcome */
+    'welcome.hi': 'Hey {name}',
+    'welcome.sub': 'Your first time here. Let us start with something worth keeping.',
+    'welcome.album': 'Create your first album',
+    'welcome.invite': 'Invite a classmate',
+    'welcome.skip': 'Skip',
+    'welcome.needAlbum': 'Create an album first, then invite whoever you like.',
+
+    /* auth */
+    'auth.signupTitle': 'Create your account',
+    'auth.loginTitle': 'Welcome back',
+    'auth.signupSub': 'An account of your own, and albums you share with whoever you like.',
+    'auth.loginSub': 'Sign in to get back to your photos and memories.',
+    'auth.login': 'Sign in',
+    'auth.signup': 'Sign up',
+    'auth.name': 'Name',
+    'auth.email': 'Email',
+    'auth.password': 'Password',
+    'auth.namePlaceholder': 'Youssef',
+    'auth.passwordHint': 'At least 8 characters',
+    'auth.submitSignup': 'Create account',
+    'auth.submitLogin': 'Sign in',
+
+    /* albums list */
+    'albums.title': 'Your albums',
+    'albums.empty': 'No albums yet',
+    'albums.summary': '{albums} albums · {photos} photos',
+    'albums.emptyTitle': 'Start your first album',
+    'albums.emptyBody': 'Put your photos in one place, then invite your friends in.',
+    'albums.new': 'New album',
+
+    /* counts */
+    'count.photoOne': '1 photo',
+    'count.photo': '{n} photos',
+    'count.memberOne': '1 member',
+    'count.member': '{n} members',
+
+    /* album */
+    'album.created': 'Created {when}',
+    'album.upload': 'Upload photos',
+    'album.invite': 'Invite a friend',
+    'album.emptyTitle': 'This album is empty',
+    'album.emptyBody': 'Upload the first photo, then invite your friends to add theirs.',
+
+    /* new album sheet */
+    'sheet.newAlbum.title': 'New album',
+    'sheet.newAlbum.sub': 'A simple name that brings the memories back.',
+    'field.albumName': 'Album name',
+    'ph.albumName': 'Class of 2026',
+    'field.albumDesc': 'Description — optional',
+    'ph.albumDesc': 'Term photos and trips, all in one place',
+    'action.createAlbum': 'Create album',
+
+    /* invite sheet */
+    'sheet.invite.title': 'Invite a friend',
+    'sheet.invite.sub': 'If they have an account they join right away. If not, the invite waits for them and they join the moment they sign up.',
+    'field.inviteEmail': 'Their email',
+    'action.sendInvite': 'Send invite',
+    'sheet.invite.inAlbum': 'In this album',
+    'tag.owner': 'Owner',
+    'tag.pending': 'Invited',
+    'member.waiting': 'Waiting to sign up',
+
+    /* upload sheet */
+    'sheet.upload.title': 'Upload photos',
+    'sheet.upload.sub': 'Pick as many photos as you like — JPG, PNG or WebP, up to {mb} MB each.',
+    'upload.pick': 'Choose photos from your device',
+    'field.caption': 'Caption — optional',
+    'ph.caption': 'First day of term',
+    'upload.preparing': 'Preparing…',
+    'upload.uploading': 'Uploading…',
+    'upload.saving': 'Saving…',
+    'action.upload': 'Upload',
+    'picker.remove': 'Remove photo',
+
+    /* account sheet */
+    'sheet.account.title': 'My account',
+    'action.logout': 'Sign out',
+    'install.title': 'Install the app',
+    'install.body': 'An icon on your home screen, opening on its own without the browser.',
+    'settings.title': 'Look and language',
+    'settings.theme': 'Theme',
+    'settings.lang': 'Language',
+    'theme.system': 'System',
+    'theme.light': 'Light',
+    'theme.dark': 'Dark',
+
+    /* confirms */
+    'confirm.album.title': 'Delete this album?',
+    'confirm.album.body': 'Every photo inside goes with it, and there is no getting it back.',
+    'confirm.album.ok': 'Delete album',
+    'confirm.photo.title': 'Delete this photo?',
+    'confirm.photo.body': 'The photo comes out of the album for good.',
+    'confirm.photo.ok': 'Delete',
+    'action.cancel': 'Cancel',
+    'action.close': 'Close',
+
+    /* lightbox */
+    'lightbox.open': 'Open photo',
+    'lightbox.prev': 'Previous',
+    'lightbox.next': 'Next',
+    'lightbox.delete': 'Delete',
+
+    /* toasts */
+    'toast.uploaded': 'Photos uploaded',
+    'toast.photoDeleted': 'Photo deleted',
+    'toast.albumDeleted': 'Album deleted',
+    'toast.albumReady': 'Album created',
+    'toast.installed': 'The app is on your device',
+    'toast.installing': 'Installing the app…',
+    'toast.joined': 'Added to {n} album(s) that invited you',
+    'invite.added': '{name} is in the album',
+    'invite.already': '{name} is already a member',
+    'invite.pending': 'Invite saved — they join the moment they sign up',
+
+    /* errors */
+    'err.generic': 'Something went wrong. Try again.',
+    'err.offline': 'No connection right now. Try again once you are back online.',
+    'err.upload': 'The upload did not go through. Try again.',
+    'err.network': 'The connection dropped. Try again.',
+    'err.pickOne': 'Pick at least one photo.',
+    'err.tooBig': '"{name}" is bigger than {mb} MB.',
+    'offline.bar': 'No connection — you are seeing what is saved on your device.',
+
+    /* server error codes */
+    'server.AUTH_REQUIRED': 'Sign in first.',
+    'server.NAME_SHORT': 'Enter your name (2 characters or more).',
+    'server.EMAIL_INVALID': 'That email does not look right.',
+    'server.PASSWORD_SHORT': 'The password needs at least 8 characters.',
+    'server.EMAIL_TAKEN': 'That email is already registered. Try signing in.',
+    'server.RATE_LIMIT': 'Too many wrong tries. Wait 10 minutes and try again.',
+    'server.BAD_CREDENTIALS': 'Wrong email or password.',
+    'server.ALBUM_NOT_FOUND': 'That album does not exist.',
+    'server.NOT_MEMBER': 'You are not a member of this album.',
+    'server.ALBUM_NAME_SHORT': 'Give the album a name.',
+    'server.NO_PHOTOS': 'No photos uploaded (JPG, PNG, WebP or GIF).',
+    'server.PHOTO_NOT_FOUND': 'That photo does not exist.',
+    'server.PHOTO_DELETE_FORBIDDEN': 'You cannot delete this photo.',
+    'server.ALBUM_DELETE_FORBIDDEN': 'Only the album owner can delete it.',
+    'server.TOO_LARGE': 'That photo is over the size limit.',
+    'server.SERVER_ERROR': 'Something broke on our side. Try again.',
+  },
+};
+
+const LANG_KEY = 'zk.lang';
+const THEME_KEY = 'zk.theme';
+
+function detectLang() {
+  const saved = localStorage.getItem(LANG_KEY);
+  if (saved === 'ar' || saved === 'en') return saved;
+  const nav = (navigator.language || 'ar').toLowerCase();
+  return nav.startsWith('ar') ? 'ar' : 'en';
+}
+
+let lang = detectLang();
+
+function t(key, vars) {
+  const table = I18N[lang] || I18N.ar;
+  let text = table[key];
+  if (text === undefined) text = I18N.ar[key];
+  if (text === undefined) return key;
+  if (!vars) return text;
+  return text.replace(/\{(\w+)\}/g, (match, name) => (vars[name] === undefined ? match : String(vars[name])));
+}
+
+const isRtl = () => lang === 'ar';
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('app.name');
+  const desc = document.querySelector('meta[name="description"]');
+  if (desc) desc.setAttribute('content', t('app.tagline'));
+  const appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if (appTitle) appTitle.setAttribute('content', t('app.name'));
+}
+
+function setLang(next) {
+  lang = next === 'en' ? 'en' : 'ar';
+  localStorage.setItem(LANG_KEY, lang);
+  applyLang();
+}
+
+/* theme: system | light | dark */
+
+const systemPrefersDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+function storedTheme() {
+  const saved = localStorage.getItem(THEME_KEY);
+  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+}
+
+function resolvedTheme(pref = storedTheme()) {
+  if (pref === 'system') return systemPrefersDark() ? 'dark' : 'light';
+  return pref;
+}
+
+function applyTheme(pref = storedTheme()) {
+  const resolved = resolvedTheme(pref);
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.themePref = pref;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'light' ? '#f6f4f2' : '#08080a');
+}
+
+function setTheme(pref) {
+  const next = pref === 'light' || pref === 'dark' ? pref : 'system';
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
+}
+
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (storedTheme() === 'system') applyTheme('system');
+});
+
+applyLang();
+applyTheme();

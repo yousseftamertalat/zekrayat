@@ -23,7 +23,7 @@ const state = {
 
 /* ------------------------------------------------------------------ utils */
 
-const AR = (n) => Number(n).toLocaleString('ar-EG');
+const AR = (n) => Number(n).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US');
 
 const esc = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -36,17 +36,29 @@ const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperC
 function avatarStyle(name) {
   let hue = 0;
   for (const ch of String(name || '?')) hue = (hue * 31 + ch.codePointAt(0)) % 360;
-  return `background:hsl(${hue} 26% 19%);color:hsl(${hue} 58% 82%);border-color:hsl(${hue} 26% 28%)`;
+  const light = document.documentElement.dataset.theme === 'light';
+  return light
+    ? `background:hsl(${hue} 58% 92%);color:hsl(${hue} 44% 32%);border-color:hsl(${hue} 40% 84%)`
+    : `background:hsl(${hue} 26% 19%);color:hsl(${hue} 58% 82%);border-color:hsl(${hue} 26% 28%)`;
 }
 
-const relative = new Intl.RelativeTimeFormat('ar-EG', { numeric: 'auto' });
-const dateFmt = new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long' });
-const dateTimeFmt = new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short' });
+const locale = () => (lang === 'ar' ? 'ar-EG' : 'en-GB');
+const fmtCache = new Map();
+function fmt(kind, options) {
+  const key = `${locale()}|${kind}`;
+  if (!fmtCache.has(key)) {
+    fmtCache.set(key, kind === 'relative' ? new Intl.RelativeTimeFormat(locale(), options) : new Intl.DateTimeFormat(locale(), options));
+  }
+  return fmtCache.get(key);
+}
+const relative = { format: (value, unit) => fmt('relative', { numeric: 'auto' }).format(value, unit) };
+const dateFmt = { format: (date) => fmt('date', { day: 'numeric', month: 'long' }).format(date) };
+const dateTimeFmt = { format: (date) => fmt('datetime', { dateStyle: 'medium', timeStyle: 'short' }).format(date) };
 
 function timeAgo(iso) {
   const diff = Math.round((new Date(iso).getTime() - Date.now()) / 1000);
   const abs = Math.abs(diff);
-  if (abs < 45) return 'دلوقتي';
+  if (abs < 45) return t('time.now');
   if (abs < 3600) return relative.format(Math.round(diff / 60), 'minute');
   if (abs < 86400) return relative.format(Math.round(diff / 3600), 'hour');
   if (abs < 86400 * 30) return relative.format(Math.round(diff / 86400), 'day');
@@ -70,6 +82,8 @@ const ICONS = {
   logout: '<path d="M15 17l5-5-5-5"/><path d="M20 12H9"/><path d="M13 4H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h6"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   check: '<path d="m5 13 4 4L19 7"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
 };
 
 function icon(name, cls = '') {
@@ -80,13 +94,24 @@ function icon(name, cls = '') {
 /* -------------------------------------------------------------------- api */
 
 async function api(path, options = {}) {
-  const res = await fetch(path, { credentials: 'same-origin', ...options });
+  let res;
+  try {
+    res = await fetch(path, { credentials: 'same-origin', ...options });
+  } catch (networkError) {
+    setOffline(true);
+    const error = new Error(t('err.offline'));
+    error.offline = true;
+    throw error;
+  }
   let data = null;
   if ((res.headers.get('content-type') || '').includes('application/json')) {
     data = await res.json().catch(() => null);
   }
+  // the service worker answers API calls with { offline: true } when the network is gone
+  if (data && data.offline) setOffline(true);
+  else if (res.ok) setOffline(false);
   if (!res.ok) {
-    const error = new Error((data && data.error) || 'حصل خطأ، جرب تاني.');
+    const error = new Error(serverMessage(data));
     error.status = res.status;
     throw error;
   }
@@ -101,20 +126,31 @@ function toast(message) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
 }
 
+/**
+ * The API answers errors with a stable code plus Arabic text. The code wins,
+ * so an English screen never shows an Arabic sentence.
+ */
+function serverMessage(data) {
+  if (data && data.code && (I18N[lang][`server.${data.code}`] || I18N.ar[`server.${data.code}`])) {
+    return t(`server.${data.code}`);
+  }
+  return (data && data.error) || t('err.generic');
+}
+
 /* ---------------------------------------------------------------- markup */
 
 function appbar() {
   const onAlbums = state.view === 'albums';
   return `
     <header class="appbar">
-      <a class="wordmark" href="#/" aria-label="ذكرياتنا">
-        <span class="dot" aria-hidden="true"></span>
-        ذكرياتنا
+      <a class="wordmark" href="#/" aria-label="${t('app.name')}">
+        <img class="brand-mark" src="/icons/logo-mark.png" alt="" width="26" height="26" />
+        ${t('app.name')}
       </a>
       <span class="spacer"></span>
       <div class="appbar-actions">
-        ${onAlbums ? `<button class="btn-icon accent" data-action="new-album" aria-label="ألبوم جديد">${icon('plus')}</button>` : ''}
-        <button class="btn-icon" data-action="account" aria-label="حسابي">
+        ${onAlbums ? `<button class="btn-icon accent" data-action="new-album" aria-label="${t('albums.new')}">${icon('plus')}</button>` : ''}
+        <button class="btn-icon" data-action="account" aria-label="${t('sheet.account.title')}">
           <span class="avatar" style="${avatarStyle(state.user?.name)}">${esc(initial(state.user?.name))}</span>
         </button>
       </div>
@@ -128,37 +164,35 @@ function viewAuth() {
     <div class="auth">
       <div class="auth-card view">
         <div class="auth-brand">
-          <div class="mark">${icon('camera')}</div>
-          <h1>${signup ? 'اعمل حسابك' : 'أهلاً بيك تاني'}</h1>
-          <p>${signup
-            ? 'حسابك لوحدك، والألبومات بتشاركها مع اللي تحبهم.'
-            : 'سجّل دخول تكمل صورك وذكرياتك.'}</p>
+          <div class="mark"><img src="/icons/logo-mark.png" alt="${t('app.name')}" /></div>
+          <h1>${signup ? t('auth.signupTitle') : t('auth.loginTitle')}</h1>
+          <p>${signup ? t('auth.signupSub') : t('auth.loginSub')}</p>
         </div>
 
         <div class="segmented" role="tablist">
-          <button role="tab" class="${signup ? '' : 'active'}" data-action="tab" data-mode="login">دخول</button>
-          <button role="tab" class="${signup ? 'active' : ''}" data-action="tab" data-mode="signup">حساب جديد</button>
+          <button role="tab" class="${signup ? '' : 'active'}" data-action="tab" data-mode="login">${t('auth.login')}</button>
+          <button role="tab" class="${signup ? 'active' : ''}" data-action="tab" data-mode="signup">${t('auth.signup')}</button>
         </div>
 
         <form id="auth-form" novalidate>
           ${signup ? `
             <div class="field">
-              <label for="name">الاسم</label>
-              <input id="name" name="name" type="text" autocomplete="name" placeholder="يوسف" />
+              <label for="name">${t('auth.name')}</label>
+              <input id="name" name="name" type="text" autocomplete="name" placeholder="${t('auth.namePlaceholder')}" />
             </div>` : ''}
           <div class="field">
-            <label for="email">الإيميل</label>
+            <label for="email">${t('auth.email')}</label>
             <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" dir="ltr" />
           </div>
           <div class="field">
-            <label for="password">الباسورد</label>
+            <label for="password">${t('auth.password')}</label>
             <input id="password" name="password" type="password"
               autocomplete="${signup ? 'new-password' : 'current-password'}"
-              placeholder="${signup ? '٨ حروف على الأقل' : '••••••••'}" dir="ltr" />
+              placeholder="${signup ? t('auth.passwordHint') : '••••••••'}" dir="ltr" />
           </div>
           <div class="form-error" id="auth-error"></div>
           <button class="btn btn-primary auth-submit" type="submit">
-            ${signup ? 'اعمل الحساب' : 'دخول'}
+            ${signup ? t('auth.submitSignup') : t('auth.submitLogin')}
           </button>
         </form>
       </div>
@@ -168,8 +202,8 @@ function viewAuth() {
 
 function albumCard(album) {
   const meta = [
-    `${AR(album.photo_count)} صورة`,
-    `${AR(album.member_count)} ${album.member_count === 1 ? 'عضو' : 'أعضاء'}`,
+    album.photo_count === 1 ? t('count.photoOne') : t('count.photo', { n: AR(album.photo_count) }),
+    album.member_count === 1 ? t('count.memberOne') : t('count.member', { n: AR(album.member_count) }),
   ];
   if (album.owner_name) meta.push(album.owner_name);
 
@@ -200,10 +234,10 @@ function viewAlbums() {
       <div class="shell view">
         <header class="page-head">
           <div class="titles">
-            <h1 class="page-title">ألبوماتك</h1>
+            <h1 class="page-title">${t('albums.title')}</h1>
             <p class="page-sub">${albums.length
-              ? `${AR(albums.length)} ألبوم · ${AR(photos)} صورة`
-              : 'لسه مفيش ألبومات'}</p>
+              ? t('albums.summary', { albums: AR(albums.length), photos: AR(photos) })
+              : t('albums.empty')}</p>
           </div>
         </header>
 
@@ -212,9 +246,9 @@ function viewAlbums() {
         ` : `
           <div class="empty">
             <div class="glyph">${icon('images')}</div>
-            <h2>ابدأ أول ألبوم</h2>
-            <p>اجمع صوركم وذكرياتكم في مكان واحد، وابعت العزومة لزمايلك.</p>
-            <button class="btn btn-primary" data-action="new-album">${icon('plus', 'sm')} ألبوم جديد</button>
+            <h2>${t('albums.emptyTitle')}</h2>
+            <p>${t('albums.emptyBody')}</p>
+            <button class="btn btn-primary" data-action="new-album">${icon('plus', 'sm')} ${t('albums.new')}</button>
           </div>
         `}
       </div>
@@ -232,7 +266,7 @@ function shot(photo, index) {
   return `
     <figure class="shot">
       <div class="shot-media" data-action="open-photo" data-index="${index}" role="button"
-           tabindex="0" aria-label="افتح الصورة">
+           tabindex="0" aria-label="${t('lightbox.open')}">
         <img src="${esc(photo.url)}" alt="${esc(photo.caption || '')}" loading="lazy" data-img />
       </div>
       <figcaption class="shot-body">
@@ -256,24 +290,24 @@ function viewAlbum() {
     <main class="main">
       <div class="shell view">
         <div class="album-top">
-          <button class="btn-icon solid" data-action="back" aria-label="رجوع">${icon('chevronRight')}</button>
+          <button class="btn-icon solid" data-action="back" aria-label="${t('action.back')}">${icon('chevronRight')}</button>
           <div class="grow"><h1 class="album-title">${esc(album.name)}</h1></div>
-          ${isOwner ? `<button class="btn-icon" data-action="album-menu" aria-label="خيارات الألبوم">${icon('more')}</button>` : ''}
+          ${isOwner ? `<button class="btn-icon" data-action="album-menu" aria-label="${t('album.options')}">${icon('more')}</button>` : ''}
         </div>
 
         <header class="album-hero">
           ${album.description ? `<p class="desc">${esc(album.description)}</p>` : ''}
           <div class="album-stats">
             ${memberAvatars(members)}
-            <span>${AR(photos.length)} صورة</span>
+            <span>${photos.length === 1 ? t('count.photoOne') : t('count.photo', { n: AR(photos.length) })}</span>
             <span class="sep">·</span>
-            <span>${AR(members.length)} ${members.length === 1 ? 'عضو' : 'أعضاء'}</span>
+            <span>${members.length === 1 ? t('count.memberOne') : t('count.member', { n: AR(members.length) })}</span>
             <span class="sep">·</span>
-            <span>اتعمل ${timeAgo(album.created_at)}</span>
+            <span>${t('album.created', { when: timeAgo(album.created_at) })}</span>
           </div>
           <div class="album-actions">
-            <button class="btn btn-primary" data-action="upload">${icon('upload', 'sm')} ارفع صور</button>
-            <button class="btn btn-outline" data-action="invite">${icon('mail', 'sm')} اعزم زميل</button>
+            <button class="btn btn-primary" data-action="upload">${icon('upload', 'sm')} ${t('album.upload')}</button>
+            <button class="btn btn-outline" data-action="invite">${icon('mail', 'sm')} ${t('album.invite')}</button>
           </div>
         </header>
 
@@ -282,9 +316,9 @@ function viewAlbum() {
         ` : `
           <div class="empty">
             <div class="glyph">${icon('camera')}</div>
-            <h2>الألبوم فاضي</h2>
-            <p>ارفع أول صورة، وابعت العزومة لزمايلك يشاركوا معاك.</p>
-            <button class="btn btn-primary" data-action="upload">${icon('upload', 'sm')} ارفع صور</button>
+            <h2>${t('album.emptyTitle')}</h2>
+            <p>${t('album.emptyBody')}</p>
+            <button class="btn btn-primary" data-action="upload">${icon('upload', 'sm')} ${t('album.upload')}</button>
           </div>
         `}
       </div>
@@ -297,27 +331,27 @@ function viewAlbum() {
 function sheetNewAlbum() {
   return `
     <div class="scrim" data-action="close-sheet"></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-label="ألبوم جديد">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('sheet.newAlbum.title')}">
       <div class="sheet-grab"></div>
       <div class="sheet-head">
-        <h2>ألبوم جديد</h2>
-        <button class="btn-icon sm" data-action="close-sheet" aria-label="قفل">${icon('close', 'sm')}</button>
+        <h2>${t('sheet.newAlbum.title')}</h2>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
-      <p class="sheet-sub">اسم بسيط يفتكركم بالذكريات اللي جواه.</p>
+      <p class="sheet-sub">${t('sheet.newAlbum.sub')}</p>
       <form id="album-form">
         <div class="field">
-          <label for="album-name">اسم الألبوم</label>
-          <input id="album-name" name="name" maxlength="80" placeholder="دفعة ٢٠٢٦" autocomplete="off" />
+          <label for="album-name">${t('field.albumName')}</label>
+          <input id="album-name" name="name" maxlength="80" placeholder="${t('ph.albumName')}" autocomplete="off" />
         </div>
         <div class="field">
-          <label for="album-desc">وصف — اختياري</label>
+          <label for="album-desc">${t('field.albumDesc')}</label>
           <textarea id="album-desc" name="description" maxlength="300" rows="2"
-            placeholder="صور الترم والطلعات كلها في مكان واحد"></textarea>
+            placeholder="${t('ph.albumDesc')}"></textarea>
         </div>
         <div class="form-error" id="album-error"></div>
         <div class="sheet-actions">
-          <button class="btn btn-primary" type="submit">اعمل الألبوم</button>
-          <button class="btn btn-quiet" type="button" data-action="close-sheet">إلغاء</button>
+          <button class="btn btn-primary" type="submit">${t('action.createAlbum')}</button>
+          <button class="btn btn-quiet" type="button" data-action="close-sheet">${t('action.cancel')}</button>
         </div>
       </form>
     </section>
@@ -328,27 +362,27 @@ function sheetInvite() {
   const { members = [], invites = [] } = state.album || {};
   return `
     <div class="scrim" data-action="close-sheet"></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-label="اعزم زميل">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('sheet.invite.title')}">
       <div class="sheet-grab"></div>
       <div class="sheet-head">
-        <h2>اعزم زميل</h2>
-        <button class="btn-icon sm" data-action="close-sheet" aria-label="قفل">${icon('close', 'sm')}</button>
+        <h2>${t('sheet.invite.title')}</h2>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
-      <p class="sheet-sub">لو عنده حساب هيدخل الألبوم على طول. لو لسه، العزومة بتستناه وأول ما يسجّل بيدخل لوحده.</p>
+      <p class="sheet-sub">${t('sheet.invite.sub')}</p>
       <form id="invite-form">
         <div class="field">
-          <label for="invite-email">إيميله</label>
+          <label for="invite-email">${t('field.inviteEmail')}</label>
           <input id="invite-email" name="email" type="email" dir="ltr" placeholder="friend@example.com" autocomplete="off" />
         </div>
         <div class="form-error" id="invite-error"></div>
         <div class="sheet-actions">
-          <button class="btn btn-primary" type="submit">ابعت العزومة</button>
-          <button class="btn btn-quiet" type="button" data-action="close-sheet">إلغاء</button>
+          <button class="btn btn-primary" type="submit">${t('action.sendInvite')}</button>
+          <button class="btn btn-quiet" type="button" data-action="close-sheet">${t('action.cancel')}</button>
         </div>
       </form>
 
       ${members.length || invites.length ? `
-        <p class="section-label" style="margin:22px 0 4px">في الألبوم</p>
+        <p class="section-label" style="margin:22px 0 4px">${t('sheet.invite.inAlbum')}</p>
         <div class="member-list">
           ${members.map((m) => `
             <div class="member-row">
@@ -357,7 +391,7 @@ function sheetInvite() {
                 <div class="name">${esc(m.name)}</div>
                 <div class="sub" dir="ltr">${esc(m.email)}</div>
               </div>
-              ${m.role === 'owner' ? '<span class="tag">صاحب الألبوم</span>' : ''}
+              ${m.role === 'owner' ? `<span class="tag">${t('tag.owner')}</span>` : ''}
             </div>
           `).join('')}
           ${invites.map((i) => `
@@ -365,9 +399,9 @@ function sheetInvite() {
               <span class="avatar outline">${icon('mail', 'sm')}</span>
               <div class="info">
                 <div class="name" dir="ltr">${esc(i.email)}</div>
-                <div class="sub">مستني يعمل حساب</div>
+                <div class="sub">${t('member.waiting')}</div>
               </div>
-              <span class="tag pending">معزوم</span>
+              <span class="tag pending">${t('tag.pending')}</span>
             </div>
           `).join('')}
         </div>
@@ -379,32 +413,32 @@ function sheetInvite() {
 function sheetUpload() {
   return `
     <div class="scrim" data-action="close-sheet"></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-label="ارفع صور">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('sheet.upload.title')}">
       <div class="sheet-grab"></div>
       <div class="sheet-head">
-        <h2>ارفع صور</h2>
-        <button class="btn-icon sm" data-action="close-sheet" aria-label="قفل">${icon('close', 'sm')}</button>
+        <h2>${t('sheet.upload.title')}</h2>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
-      <p class="sheet-sub">تقدر تختار كذا صورة مرة واحدة — JPG أو PNG أو WebP، لحد ١٥ ميجا للصورة.</p>
+      <p class="sheet-sub">${t('sheet.upload.sub', { mb: AR(state.limits.maxUploadMb) })}</p>
       <form id="upload-form">
         <label class="dropzone" for="photo-input">
           <span class="glyph">${icon('upload', 'lg')}</span>
-          اختار صور من جهازك
+          ${t('upload.pick')}
         </label>
         <input id="photo-input" name="photos" type="file" accept="image/*" multiple hidden />
         <div class="picked" id="picked"></div>
         <div class="field" style="margin-top:14px">
-          <label for="caption">تعليق — اختياري</label>
-          <input id="caption" name="caption" maxlength="300" placeholder="أول يوم ترم" autocomplete="off" />
+          <label for="caption">${t('field.caption')}</label>
+          <input id="caption" name="caption" maxlength="300" placeholder="${t('ph.caption')}" autocomplete="off" />
         </div>
         <div class="progress hidden" id="progress">
           <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-          <div class="progress-label"><span id="progress-text">بيرفع…</span><span id="progress-pct">٠٪</span></div>
+          <div class="progress-label"><span id="progress-text">${t('upload.uploading')}</span><span id="progress-pct">${AR(0)}%</span></div>
         </div>
         <div class="form-error" id="upload-error"></div>
         <div class="sheet-actions">
-          <button class="btn btn-primary" type="submit" id="upload-submit">ارفع</button>
-          <button class="btn btn-quiet" type="button" data-action="close-sheet">إلغاء</button>
+          <button class="btn btn-primary" type="submit" id="upload-submit">${t('action.upload')}</button>
+          <button class="btn btn-quiet" type="button" data-action="close-sheet">${t('action.cancel')}</button>
         </div>
       </form>
     </section>
@@ -415,11 +449,11 @@ function sheetAccount() {
   const user = state.user || {};
   return `
     <div class="scrim" data-action="close-sheet"></div>
-    <section class="sheet" role="dialog" aria-modal="true" aria-label="حسابي">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('sheet.account.title')}">
       <div class="sheet-grab"></div>
       <div class="sheet-head">
-        <h2>حسابي</h2>
-        <button class="btn-icon sm" data-action="close-sheet" aria-label="قفل">${icon('close', 'sm')}</button>
+        <h2>${t('sheet.account.title')}</h2>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
       <div class="account-head">
         <span class="avatar" style="${avatarStyle(user.name)}">${esc(initial(user.name))}</span>
@@ -428,10 +462,58 @@ function sheetAccount() {
           <div class="email">${esc(user.email || '')}</div>
         </div>
       </div>
+      ${installRow()}
+      ${settingsBlock()}
       <div class="sheet-actions">
-        <button class="btn btn-outline" data-action="logout">${icon('logout', 'sm')} خروج</button>
+        <button class="btn btn-outline" data-action="logout">${icon('logout', 'sm')} ${t('action.logout')}</button>
       </div>
     </section>
+  `;
+}
+
+function installRow() {
+  if (!deferredPrompt || isStandalone()) return '';
+  return `
+    <button class="install-row" data-action="install">
+      <span class="install-icon">${icon('plus', 'sm')}</span>
+      <span class="install-copy">
+        <strong>${t('install.title')}</strong>
+        <span>${t('install.body')}</span>
+      </span>
+      ${icon('chevronLeft', 'sm')}
+    </button>
+  `;
+}
+
+function segmented(options, current, action) {
+  return `
+    <div class="segmented sm" role="group">
+      ${options
+        .map(([value, label]) => `
+          <button type="button" role="button" class="${value === current ? 'active' : ''}"
+            data-action="${action}" data-value="${value}">${label}</button>
+        `)
+        .join('')}
+    </div>
+  `;
+}
+
+function settingsBlock() {
+  return `
+    <div class="settings">
+      <div class="setting-row">
+        <span class="setting-label">${icon('sun', 'sm')} ${t('settings.theme')}</span>
+        ${segmented(
+          [['system', t('theme.system')], ['light', t('theme.light')], ['dark', t('theme.dark')]],
+          storedTheme(),
+          'set-theme'
+        )}
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">${icon('globe', 'sm')} ${t('settings.lang')}</span>
+        ${segmented([['ar', 'العربية'], ['en', 'English']], lang, 'set-lang')}
+      </div>
+    </div>
   `;
 }
 
@@ -443,15 +525,101 @@ function sheetConfirm() {
       <div class="sheet-grab"></div>
       <div class="sheet-head">
         <h2>${esc(s.title)}</h2>
-        <button class="btn-icon sm" data-action="close-sheet" aria-label="قفل">${icon('close', 'sm')}</button>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
       <p class="sheet-sub">${esc(s.message)}</p>
       <div class="sheet-actions">
-        <button class="btn btn-danger" data-action="confirm">${esc(s.confirmLabel || 'احذف')}</button>
-        <button class="btn btn-quiet" data-action="close-sheet">إلغاء</button>
+        <button class="btn btn-danger" data-action="confirm">${esc(s.confirmLabel || t('confirm.photo.ok'))}</button>
+        <button class="btn btn-quiet" data-action="close-sheet">${t('action.cancel')}</button>
       </div>
     </section>
   `;
+}
+
+function welcome() {
+  const name = (state.user && state.user.name ? state.user.name : '').split(' ')[0];
+  return `
+    <div class="welcome" role="dialog" aria-modal="true" aria-label="${esc(t('welcome.hi', { name }))}">
+      <canvas class="welcome-confetti" aria-hidden="true"></canvas>
+      <div class="welcome-inner">
+        <img class="welcome-mark" src="/icons/logo-mark.png" alt="" width="96" height="96" />
+        <h1 class="welcome-name">${esc(t('welcome.hi', { name }))}</h1>
+        <p class="welcome-sub">${t('welcome.sub')}</p>
+        <div class="welcome-actions">
+          <button class="btn btn-primary welcome-btn" data-action="welcome-album">${icon('plus', 'sm')} ${t('welcome.album')}</button>
+          <button class="btn btn-outline welcome-btn" data-action="welcome-invite">${icon('mail', 'sm')} ${t('welcome.invite')}</button>
+        </div>
+        <button class="welcome-skip" data-action="welcome-skip">${t('welcome.skip')}</button>
+      </div>
+    </div>
+  `;
+}
+
+/** A short, cheap-to-run flourish: ~46 light specks, done in about a second. */
+function celebrate(canvas) {
+  if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.scale(dpr, dpr);
+
+  const colors = ['#ff5c7a', '#8b7bf7', '#ffd9e0', '#ffffff', '#ffb3c1'];
+  const parts = Array.from({ length: 46 }, () => ({
+    x: w / 2 + (Math.random() - 0.5) * w * 0.22,
+    y: h * 0.42,
+    vx: (Math.random() - 0.5) * 4.6,
+    vy: -Math.random() * 5.4 - 1.4,
+    size: 2 + Math.random() * 4,
+    rot: Math.random() * Math.PI,
+    spin: (Math.random() - 0.5) * 0.28,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    life: 1,
+  }));
+
+  let frames = 0;
+  const tick = () => {
+    frames += 1;
+    ctx.clearRect(0, 0, w, h);
+    for (const p of parts) {
+      p.vy += 0.13;
+      p.vx *= 0.995;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.spin;
+      p.life = Math.max(0, 1 - frames / 95);
+      ctx.save();
+      ctx.globalAlpha = p.life;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+      ctx.restore();
+    }
+    if (frames < 96) requestAnimationFrame(tick);
+    else ctx.clearRect(0, 0, w, h);
+  };
+  requestAnimationFrame(tick);
+}
+
+function showWelcome() {
+  const el = document.createElement('div');
+  el.id = 'welcome-layer';
+  el.innerHTML = welcome();
+  document.body.appendChild(el);
+  document.body.style.overflow = 'hidden';
+  const canvas = el.querySelector('.welcome-confetti');
+  setTimeout(() => celebrate(canvas), 520);
+}
+
+function hideWelcome() {
+  const el = document.getElementById('welcome-layer');
+  if (el) el.remove();
+  document.body.style.overflow = state.sheet || state.lightbox ? 'hidden' : '';
+  if (state.user) localStorage.setItem(`zk.welcome.${state.user.id}`, '1');
+  state.welcome = false;
 }
 
 function lightbox() {
@@ -465,7 +633,7 @@ function lightbox() {
   const hasNext = index < photos.length - 1;
 
   return `
-    <div class="lightbox" role="dialog" aria-modal="true" aria-label="عرض الصورة" data-lightbox>
+    <div class="lightbox" role="dialog" aria-modal="true" aria-label="${t('lightbox.open')}" data-lightbox>
       <div class="lightbox-bar">
         <span class="avatar sm" style="${avatarStyle(photo.uploader_name)}">${esc(initial(photo.uploader_name))}</span>
         <div class="who">
@@ -473,15 +641,15 @@ function lightbox() {
           <span class="when" title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
         </div>
         <span class="lightbox-counter">${AR(index + 1)} / ${AR(photos.length)}</span>
-        <button class="btn-icon" data-action="close-lightbox" aria-label="قفل">${icon('close')}</button>
+        <button class="btn-icon" data-action="close-lightbox" aria-label="${t('action.close')}">${icon('close')}</button>
       </div>
 
       <div class="lightbox-stage">
         <img src="${esc(photo.url)}" alt="${esc(photo.caption || '')}" data-lightbox-img />
-        <button class="lightbox-nav prev" data-action="prev-photo" aria-label="السابق" ${hasPrev ? '' : 'disabled'}>
+        <button class="lightbox-nav prev" data-action="prev-photo" aria-label="${t('lightbox.prev')}" ${hasPrev ? '' : 'disabled'}>
           ${icon('chevronRight')}
         </button>
-        <button class="lightbox-nav next" data-action="next-photo" aria-label="التالي" ${hasNext ? '' : 'disabled'}>
+        <button class="lightbox-nav next" data-action="next-photo" aria-label="${t('lightbox.next')}" ${hasNext ? '' : 'disabled'}>
           ${icon('chevronLeft')}
         </button>
       </div>
@@ -489,7 +657,7 @@ function lightbox() {
       <div class="lightbox-foot">
         <p class="lightbox-caption">${esc(photo.caption || '')}</p>
         <div class="lightbox-actions">
-          ${canDelete ? `<button class="btn btn-quiet" data-action="delete-photo">${icon('trash', 'sm')} حذف</button>` : ''}
+          ${canDelete ? `<button class="btn btn-quiet" data-action="delete-photo">${icon('trash', 'sm')} ${t('lightbox.delete')}</button>` : ''}
         </div>
       </div>
     </div>
@@ -605,6 +773,10 @@ async function boot() {
     state.user = null;
   }
   await route();
+  if (state.user && !localStorage.getItem(`zk.welcome.${state.user.id}`)) {
+    state.welcome = true;
+    showWelcome();
+  }
 }
 
 /* -------------------------------------------------------------- uploads */
@@ -650,9 +822,9 @@ function uploadPhotos(albumId, files, caption, onProgress) {
       let data = null;
       try { data = JSON.parse(xhr.responseText); } catch { /* ignore */ }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error((data && data.error) || 'مقدرناش نرفع الصور، جرب تاني.'));
+      else reject(new Error(serverMessage(data) || t('err.upload')));
     });
-    xhr.addEventListener('error', () => reject(new Error('الشبكة قطعت، جرب تاني.')));
+    xhr.addEventListener('error', () => reject(new Error(t('err.network'))));
 
     const form = new FormData();
     for (const file of files) form.append('photos', file);
@@ -669,7 +841,7 @@ function renderPicked() {
     return `
       <figure>
         <img src="${url}" alt="${esc(file.name)}" />
-        <button class="remove" type="button" data-action="unpick" data-index="${index}" aria-label="شيل الصورة">
+        <button class="remove" type="button" data-action="unpick" data-index="${index}" aria-label="${t('picker.remove')}">
           ${icon('close')}
         </button>
       </figure>`;
@@ -742,6 +914,55 @@ document.addEventListener('click', async (event) => {
       renderApp();
       return;
 
+    case 'welcome-skip':
+      hideWelcome();
+      return;
+
+    case 'welcome-album':
+      hideWelcome();
+      state.sheet = { type: 'new-album' };
+      renderOverlay();
+      return;
+
+    case 'welcome-invite': {
+      hideWelcome();
+      if (!state.albums.length) {
+        toast(t('welcome.needAlbum'));
+        state.sheet = { type: 'new-album' };
+        renderOverlay();
+        return;
+      }
+      const first = state.albums[0];
+      try {
+        if (!state.album || state.album.album.id !== first.id) await loadAlbum(first.id);
+        state.sheet = { type: 'invite' };
+        renderOverlay();
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
+
+    case 'set-theme':
+      setTheme(target.dataset.value);
+      render();
+      return;
+
+    case 'set-lang':
+      setLang(target.dataset.value);
+      render();
+      return;
+
+    case 'install': {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      if (choice.outcome === 'accepted') toast(t('toast.installing'));
+      renderOverlay();
+      return;
+    }
+
     case 'back':
       if (history.length > 1) history.back();
       else location.hash = '#/';
@@ -771,9 +992,9 @@ document.addEventListener('click', async (event) => {
     case 'album-menu':
       state.sheet = {
         type: 'confirm',
-        title: 'تمسح الألبوم؟',
-        message: 'كل الصور اللي جواه هتتمسح معاه، ومش هينفع نرجّعها.',
-        confirmLabel: 'امسح الألبوم',
+        title: t('confirm.album.title'),
+        message: t('confirm.album.body'),
+        confirmLabel: t('confirm.album.ok'),
         payload: { kind: 'album', albumId: state.album.album.id },
       };
       renderOverlay();
@@ -827,9 +1048,9 @@ document.addEventListener('click', async (event) => {
       const photo = state.album.photos[state.lightbox.index];
       state.sheet = {
         type: 'confirm',
-        title: 'تمسح الصورة؟',
-        message: 'الصورة هتتشال من الألبوم نهائي.',
-        confirmLabel: 'امسح',
+        title: t('confirm.photo.title'),
+        message: t('confirm.photo.body'),
+        confirmLabel: t('confirm.photo.ok'),
         payload: { kind: 'photo', photoId: photo.id },
       };
       renderOverlay();
@@ -844,11 +1065,11 @@ document.addEventListener('click', async (event) => {
           state.sheet = null;
           state.lightbox = null;
           await loadAlbum(state.album.album.id);
-          toast('الصورة اتمسحت');
+          toast(t('toast.photoDeleted'));
         } else if (payload.kind === 'album') {
           await api(`/api/albums/${payload.albumId}`, { method: 'DELETE' });
           state.sheet = null;
-          toast('الألبوم اتمسح');
+          toast(t('toast.albumDeleted'));
           location.hash = '#/';
           await loadAlbums();
         }
@@ -902,12 +1123,16 @@ document.addEventListener('submit', async (event) => {
         body: JSON.stringify(payload),
       });
       state.user = result.user;
-      if (result.joinedAlbums) toast(`اتضفت لـ ${AR(result.joinedAlbums)} ألبوم كانوا عازمينك`);
+      if (result.joinedAlbums) toast(t('toast.joined', { n: AR(result.joinedAlbums) }));
       await loadAlbums();
+      if (!localStorage.getItem(`zk.welcome.${state.user.id}`)) {
+        state.welcome = true;
+        showWelcome();
+      }
     } catch (error) {
       errorEl.textContent = error.message;
       submit.disabled = false;
-      submit.textContent = state.authMode === 'signup' ? 'اعمل الحساب' : 'دخول';
+      submit.textContent = state.authMode === 'signup' ? t('auth.submitSignup') : t('auth.submitLogin');
     }
     return;
   }
@@ -928,7 +1153,7 @@ document.addEventListener('submit', async (event) => {
         }),
       });
       state.sheet = null;
-      toast('الألبوم جاهز');
+      toast(t('toast.albumReady'));
       location.hash = `#/albums/${album.id}`;
       await loadAlbum(album.id);
     } catch (error) {
@@ -951,10 +1176,10 @@ document.addEventListener('submit', async (event) => {
         body: JSON.stringify({ email: form.email.value.trim() }),
       });
       toast(result.status === 'added'
-        ? `${result.name} بقى في الألبوم`
+        ? t('invite.added', { name: result.name })
         : result.status === 'already_member'
-          ? `${result.name} عضو أصلاً`
-          : 'العزومة محفوظة، هيدخل أول ما يعمل حساب');
+          ? t('invite.already', { name: result.name })
+          : t('invite.pending'));
       await loadAlbum(state.album.album.id);
       state.sheet = { type: 'invite' };
       renderOverlay();
@@ -976,7 +1201,7 @@ document.addEventListener('submit', async (event) => {
     errorEl.textContent = '';
 
     if (!state.files.length) {
-      errorEl.textContent = 'اختار صورة واحدة على الأقل.';
+      errorEl.textContent = t('err.pickOne');
       return;
     }
 
@@ -986,30 +1211,30 @@ document.addEventListener('submit', async (event) => {
     submit.disabled = true;
     submit.innerHTML = '<span class="spinner"></span>';
     progress.classList.remove('hidden');
-    text.textContent = 'بنجهّز الصور…';
+    text.textContent = t('upload.preparing');
 
     try {
       const prepared = await Promise.all(state.files.map(shrinkForUpload));
       const cap = state.limits.maxUploadMb * 1024 * 1024;
       const tooBig = prepared.find((file) => file.size > cap);
       if (tooBig) {
-        throw new Error(`الصورة "${tooBig.name}" أكبر من ${AR(state.limits.maxUploadMb)} ميجا.`);
+        throw new Error(t('err.tooBig', { name: tooBig.name, mb: AR(state.limits.maxUploadMb) }));
       }
-      text.textContent = 'بيرفع…';
+      text.textContent = t('upload.uploading');
       await uploadPhotos(albumId, prepared, caption, (ratio) => {
         const value = Math.round(ratio * 100);
         fill.style.width = `${value}%`;
-        pct.textContent = `${AR(value)}٪`;
-        if (ratio >= 1) text.textContent = 'بنحفظ…';
+        pct.textContent = `${AR(value)}%`;
+        if (ratio >= 1) text.textContent = t('upload.saving');
       });
       state.sheet = null;
       state.files = [];
-      toast('الصور اترفعت');
+      toast(t('toast.uploaded'));
       await loadAlbum(albumId);
     } catch (error) {
       errorEl.textContent = error.message;
       submit.disabled = false;
-      submit.textContent = 'ارفع';
+      submit.textContent = t('action.upload');
       progress.classList.add('hidden');
       fill.style.width = '0%';
     }
@@ -1019,5 +1244,38 @@ document.addEventListener('submit', async (event) => {
 window.addEventListener('hashchange', () => {
   if (state.user) route();
 });
+
+/* -------------------------------------------------- installable + offline */
+
+let deferredPrompt = null;
+
+const isStandalone = () =>
+  window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredPrompt = event;
+  if (state.sheet?.type === 'account') renderOverlay();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  toast(t('toast.installed'));
+  if (state.sheet?.type === 'account') renderOverlay();
+});
+
+function setOffline(offline) {
+  document.body.classList.toggle('offline', offline);
+}
+
+window.addEventListener('online', () => setOffline(false));
+window.addEventListener('offline', () => setOffline(true));
+setOffline(!navigator.onLine);
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
 
 boot();
