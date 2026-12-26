@@ -1479,14 +1479,14 @@ html[dir='rtl'] .appbar .wordmark { padding: 0 10px 0 15px; }
 }
 .hero .top, .hero .bottom {
   position: absolute;
-  inset-inline: 16px;
+  inset-inline: 20px;
   display: flex;
   align-items: center;
   gap: 10px;
   z-index: 3;
 }
 .hero .top { top: 12px; justify-content: space-between; }
-.hero .bottom { bottom: 12px; justify-content: space-between; }
+.hero .bottom { bottom: 18px; justify-content: space-between; }
 .hero .chip {
   display: inline-flex;
   align-items: center;
