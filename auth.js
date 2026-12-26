@@ -1,9 +1,14 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { get, run } = require('./db');
+const { all, get, run } = require('./db');
 
-const SESSION_DAYS = 30;
+// A session is good for a week of not being used. Every request inside the last
+// two days of that window pushes it back out, so someone who uses the app keeps
+// their session and a stolen one dies within a week of the thief going quiet.
+const SESSION_DAYS = 7;
+const RENEW_BELOW_MS = 2 * 24 * 60 * 60 * 1000;
+const TOUCH_EVERY_MS = 60 * 60 * 1000;
 const KEY_LENGTH = 64;
 
 /**
@@ -75,43 +80,103 @@ const COMMON = new Set([
 
 function passwordProblem(password) {
   const value = String(password ?? '');
-  if (value.length < 10) return 'الباسورد لازم ١٠ حروف أو أكتر.';
+  if (value.length < 12) return 'الباسورد لازم ١٢ حرف أو أكتر.';
   if (new Set(value).size < 4) return 'الباسورد سهل قوي، خليه أصعب شوية.';
   if (COMMON.has(value.toLowerCase())) return 'الباسورد ده مشهور قوي، اختار واحد تاني.';
   if (/^\d+$/.test(value)) return 'متخليش الباسورد أرقام بس.';
   return null;
 }
 
-async function createSession(userId) {
-  const token = crypto.randomBytes(32).toString('base64url');
-  const created = new Date();
-  const expires = new Date(created.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  await run(
-    'INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
-    [token, userId, created.toISOString(), expires.toISOString()],
-  );
-  return token;
-}
 
 async function getUserBySession(token) {
   if (!token) return null;
   const row = await get(
-    `SELECT u.id, u.name, u.email, u.avatar_updated_at, s.expires_at
+    `SELECT u.id, u.name, u.email, u.avatar_updated_at, s.expires_at, s.last_seen, s.sid
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`,
     [token],
   );
   if (!row) return null;
-  if (new Date(row.expires_at).getTime() < Date.now()) {
+  const at = Date.now();
+  if (new Date(row.expires_at).getTime() < at) {
     await run('DELETE FROM sessions WHERE token = ?', [token]);
     return null;
   }
+  const renew = new Date(row.expires_at).getTime() - at < RENEW_BELOW_MS;
+  const patches = [];
+  if (!row.sid) patches.push(run('UPDATE sessions SET sid = ? WHERE token = ?', [newSid(), token]));
+  if (renew) {
+    const next = new Date(at + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    patches.push(run('UPDATE sessions SET expires_at = ?, last_seen = ? WHERE token = ?', [next, new Date(at).toISOString(), token]));
+  } else if (!row.last_seen || at - new Date(row.last_seen).getTime() > TOUCH_EVERY_MS) {
+    patches.push(run('UPDATE sessions SET last_seen = ? WHERE token = ?', [new Date(at).toISOString(), token]));
+  }
+  if (patches.length) await Promise.all(patches);
   return {
-    id: Number(row.id),
-    name: row.name,
-    email: row.email,
-    avatar_url: row.avatar_updated_at ? `/api/users/${Number(row.id)}/avatar?v=${encodeURIComponent(row.avatar_updated_at)}` : null,
+    renew,
+    user: {
+      id: Number(row.id),
+      name: row.name,
+      email: row.email,
+      avatar_url: row.avatar_updated_at ? `/api/users/${Number(row.id)}/avatar?v=${encodeURIComponent(row.avatar_updated_at)}` : null,
+    },
   };
+}
+
+const newSid = () => crypto.randomBytes(9).toString('base64url');
+
+// "iPhone · Safari" rather than a user-agent string: the list is for a person
+// deciding which of their own devices to sign out.
+function deviceLabel(ua = '') {
+  const s = String(ua);
+  const os = /iPhone|iPod/.test(s) ? 'iPhone'
+    : /iPad/.test(s) ? 'iPad'
+    : /Android/.test(s) ? 'Android'
+    : /Windows/.test(s) ? 'Windows'
+    : /Macintosh|Mac OS X/.test(s) ? 'Mac'
+    : /Linux/.test(s) ? 'Linux'
+    : '';
+  const br = /Edg\//.test(s) ? 'Edge'
+    : /OPR\//.test(s) ? 'Opera'
+    : /Chrome\//.test(s) ? 'Chrome'
+    : /Firefox\//.test(s) ? 'Firefox'
+    : /Safari\//.test(s) ? 'Safari'
+    : '';
+  return [os, br].filter(Boolean).join(' · ') || 'متصفح تاني';
+}
+
+async function listSessions(userId, currentToken) {
+  const rows = await all(
+    `SELECT token, sid, created_at, last_seen, expires_at, user_agent
+     FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(last_seen, created_at) DESC`,
+    [userId, new Date().toISOString()],
+  );
+  return rows.map((r) => ({
+    id: r.sid || null,
+    device: deviceLabel(r.user_agent),
+    created_at: r.created_at,
+    last_seen: r.last_seen || r.created_at,
+    current: r.token === currentToken,
+  }));
+}
+
+async function revokeSession(userId, sid) {
+  return run('DELETE FROM sessions WHERE user_id = ? AND sid = ?', [userId, sid]);
+}
+
+async function revokeOtherSessions(userId, keepToken) {
+  return run('DELETE FROM sessions WHERE user_id = ? AND token != ?', [userId, keepToken]);
+}
+
+async function createSession(userId, userAgent) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const created = new Date();
+  const expires = new Date(created.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+  await run(
+    'INSERT INTO sessions (token, sid, user_id, created_at, expires_at, last_seen, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [token, newSid(), userId, created.toISOString(), expires.toISOString(), created.toISOString(), String(userAgent || '').slice(0, 200)],
+  );
+  return token;
 }
 
 async function destroySession(token) {
@@ -120,6 +185,10 @@ async function destroySession(token) {
 
 module.exports = {
   SESSION_DAYS,
+  listSessions,
+  revokeSession,
+  revokeOtherSessions,
+  deviceLabel,
   hashPassword,
   verifyPassword,
   needsRehash,

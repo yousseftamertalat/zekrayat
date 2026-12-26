@@ -125,6 +125,9 @@ async function init() {
     'ALTER TABLE users ADD COLUMN avatar_mime TEXT',
     'ALTER TABLE users ADD COLUMN avatar_data BLOB',
     'ALTER TABLE users ADD COLUMN avatar_updated_at TEXT',
+    'ALTER TABLE sessions ADD COLUMN sid TEXT',
+    'ALTER TABLE sessions ADD COLUMN last_seen TEXT',
+    'ALTER TABLE sessions ADD COLUMN user_agent TEXT',
   ]) {
     try {
       await client.execute(statement);
@@ -164,6 +167,21 @@ async function init() {
     )
   `);
   await client.execute('CREATE INDEX IF NOT EXISTS invite_links_album ON invite_links(album_id, created_by)');
+
+  // Confirming an address is a claim by the person who owns the inbox, kept in
+  // its own table so no row in users has to change and nothing about an
+  // existing account is rewritten. A row with used_at set is the confirmation.
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      token      TEXT PRIMARY KEY,
+      user_id    INTEGER NOT NULL,
+      email      TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at    TEXT
+    )
+  `);
+  await client.execute('CREATE INDEX IF NOT EXISTS email_verifications_user ON email_verifications(user_id, used_at)');
 }
 
 module.exports = { client, all, get, run, init, DATA_DIR, isRemote, url };

@@ -46,7 +46,13 @@
   <div id="offline-bar" class="offline-bar" role="status" aria-live="polite">
     مفيش نت دلوقتي — بتشوف اللي محفوظ على جهازك.
   </div>
-  <div id="app"></div>
+  <div id="app">
+    <!-- The first paint. A slow phone spends a moment here, so it gets the app's
+         own mark instead of an empty gradient. renderApp() replaces it. -->
+    <div class="boot" aria-hidden="true">
+      <img class="boot-mark" src="/icons/icon-192.png" alt="" width="56" height="56" />
+    </div>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>

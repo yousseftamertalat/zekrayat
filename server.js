@@ -7,6 +7,7 @@ const multer = require('multer');
 
 const { all, get, run, init } = require('./db');
 const images = require('./images');
+const mailer = require('./mailer');
 const {
   hashPassword,
   verifyPassword,
@@ -15,6 +16,9 @@ const {
   createSession,
   getUserBySession,
   destroySession,
+  listSessions,
+  revokeSession,
+  revokeOtherSessions,
   SESSION_DAYS,
 } = require('./auth');
 const throttle = require('./throttle');
@@ -132,9 +136,46 @@ app.use(wrap(async (req, res, next) => {
 app.use(wrap(async (req, res, next) => {
   const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
   req.sessionToken = token || null;
-  req.user = token ? await getUserBySession(token) : null;
+  const found = token ? await getUserBySession(token) : null;
+  req.user = found ? found.user : null;
+  // Sliding lifetime: a session that is close to expiring is pushed back out
+  // and the browser is told the new expiry.
+  if (found && found.renew) setSessionCookie(req, res, token);
   next();
 }));
+
+/* ------------------------------------------------------- email verification */
+
+// Confirming an address is the one thing that stands between an account and
+// somebody else's invitation. It never stands between an account and its own
+// app: signup, sign in, creating albums and uploading all work unverified.
+// The switch needs a real sender behind it, so it cannot be half on.
+const EMAIL_VERIFICATION = process.env.EMAIL_VERIFICATION === 'on';
+const verificationOn = () => EMAIL_VERIFICATION && mailer.ready;
+
+async function isVerified(userId) {
+  const row = await get('SELECT used_at FROM email_verifications WHERE user_id = ? AND used_at IS NOT NULL LIMIT 1', [userId]);
+  return Boolean(row);
+}
+
+const requireVerified = wrap(async (req, res, next) => {
+  if (!verificationOn()) return next();
+  if (await isVerified(req.user.id)) return next();
+  return res.status(403).json({
+    error: 'أكد إيميلك الأول، وبعد كده تقدر تقبل العزومة.',
+    code: 'EMAIL_UNVERIFIED',
+    field: 'email',
+  });
+});
+
+// One account cannot fill the album (or the database) by uploading in a loop.
+// Counted per person per hour, in the same shared table as the login counters.
+const uploadGuard = (kind, max) => wrap(async (req, res, next) => {
+  if (!req.user) return next();
+  const count = await throttle.record(`up:${kind}:${req.user.id}`, 60 * 60 * 1000);
+  if (count > max) return rateLimited(res, 60 * 60);
+  next();
+});
 
 function requireUser(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'لازم تسجل دخول الأول.', code: 'AUTH_REQUIRED' });
@@ -190,7 +231,7 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
   // Invitations stay pending: the invited person accepts or declines them in the app.
   const waiting = await get("SELECT COUNT(*) AS n FROM invites WHERE email = ? AND status = 'pending'", [email]);
 
-  setSessionCookie(req, res, await createSession(userId));
+  setSessionCookie(req, res, await createSession(userId, req.get('user-agent')));
   res.status(201).json({
     user: { id: userId, name, email, avatar_url: null },
     pendingInvites: Number(waiting.n),
@@ -218,7 +259,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     if (needsRehash(user.password_hash)) {
       await run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), Number(user.id)]);
     }
-    setSessionCookie(req, res, await createSession(Number(user.id)));
+    setSessionCookie(req, res, await createSession(Number(user.id), req.get('user-agent')));
     return res.json({
       user: {
         id: Number(user.id),
@@ -251,9 +292,94 @@ app.post('/api/auth/logout', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.get('/api/me', (req, res) => {
-  res.json({ user: req.user || null, limits: { maxUploadMb: MAX_UPLOAD_MB } });
-});
+app.get('/api/me', wrap(async (req, res) => {
+  const verified = req.user ? await isVerified(req.user.id) : false;
+  res.json({
+    user: req.user || null,
+    email_verified: verified,
+    verification_required: verificationOn(),
+    limits: { maxUploadMb: MAX_UPLOAD_MB },
+  });
+}));
+
+/* ------------------------------------------------- confirming an address */
+
+app.post('/api/auth/verify/send', requireUser, wrap(async (req, res) => {
+  if (!verificationOn()) return res.status(400).json({ error: 'تأكيد الإيميل مش مفعّل.', code: 'VERIFY_OFF' });
+  if (await isVerified(req.user.id)) return res.json({ ok: true, already: true });
+
+  // Five letters an hour to one account. Anyone can ask for their own, nobody
+  // can use the endpoint to post mail at somebody else.
+  const sends = await throttle.record(`verify:${req.user.id}`, 60 * 60 * 1000);
+  if (sends > 5) return rateLimited(res, 60 * 60);
+
+  const token = crypto.randomBytes(24).toString('base64url');
+  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  await run('DELETE FROM email_verifications WHERE user_id = ? AND used_at IS NULL', [req.user.id]);
+  await run(
+    'INSERT INTO email_verifications (token, user_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
+    [token, req.user.id, req.user.email, now(), expires],
+  );
+
+  const link = `${req.protocol}://${req.get('host')}/api/auth/verify/${token}`;
+  try {
+    const out = await mailer.sendVerification({ to: req.user.email, name: req.user.name, link });
+    res.json({ ok: true, sent: Boolean(out.sent) });
+  } catch (error) {
+    console.error('verification mail failed:', error.message);
+    res.status(502).json({ error: 'مش قادر أبعت الإيميل دلوقتي، جرب بعد شوية.', code: 'MAIL_FAILED' });
+  }
+}));
+
+app.get('/api/auth/verify/:token', wrap(async (req, res) => {
+  const token = String(req.params.token);
+  const row = await get('SELECT token, user_id, expires_at, used_at FROM email_verifications WHERE token = ?', [token]);
+  const dead = !row || row.used_at || new Date(row.expires_at).getTime() < Date.now();
+  if (!dead) {
+    await run('UPDATE email_verifications SET used_at = ? WHERE token = ? AND used_at IS NULL', [now(), token]);
+  }
+  // Always the same landing page: the address in the bar says nothing about
+  // whether the token existed.
+  res.redirect(302, dead ? '/?verify=expired' : '/?verify=ok');
+}));
+
+/* ------------------------------------------- password and open sessions */
+
+app.post('/api/auth/password', requireUser, wrap(async (req, res) => {
+  const current = String(req.body?.current ?? '');
+  const next = String(req.body?.next ?? '');
+  const weak = passwordProblem(next);
+  if (weak) return res.status(400).json({ error: weak, code: 'PASSWORD_WEAK', field: 'next' });
+
+  const row = await get('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+  const ok = await verifyPassword(current, row ? row.password_hash : DUMMY_HASH);
+  if (!ok) {
+    const fails = await throttle.record(`pw:${req.user.id}`, throttle.DAY_MS);
+    if (fails > 3) await throttle.setLock(`pw:${req.user.id}`, throttle.backoffSeconds(fails));
+    return res.status(403).json({ error: 'الباسورد الحالي مش صح.', code: 'BAD_PASSWORD', field: 'current' });
+  }
+
+  await run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(next), req.user.id]);
+  // Every other device is signed out the moment the password changes. This one
+  // keeps working, because the person who just typed the new password is here.
+  await revokeOtherSessions(req.user.id, req.sessionToken);
+  await throttle.reset(`pw:${req.user.id}`);
+  res.json({ ok: true });
+}));
+
+app.get('/api/sessions', requireUser, wrap(async (req, res) => {
+  res.json({ sessions: await listSessions(req.user.id, req.sessionToken) });
+}));
+
+app.delete('/api/sessions', requireUser, wrap(async (req, res) => {
+  const result = await revokeOtherSessions(req.user.id, req.sessionToken);
+  res.json({ ok: true, revoked: Number(result.rowsAffected || 0) });
+}));
+
+app.delete('/api/sessions/:sid', requireUser, wrap(async (req, res) => {
+  const result = await revokeSession(req.user.id, String(req.params.sid));
+  res.json({ ok: true, revoked: Number(result.rowsAffected || 0) });
+}));
 
 /* ------------------------------------------------------------------- albums */
 
@@ -515,7 +641,7 @@ app.get('/api/join/:token/cover', wrap(async (req, res) => {
   res.send(Buffer.from(shot.data));
 }));
 
-app.post('/api/join/:token', requireUser, wrap(async (req, res) => {
+app.post('/api/join/:token', requireUser, requireVerified, wrap(async (req, res) => {
   const token = String(req.params.token);
   const row = await get('SELECT token, album_id, expires_at, used_by, revoked_at FROM invite_links WHERE token = ?', [token]);
   if (!row) return res.status(404).json({ error: 'اللينك مش موجود.', code: 'INVITE_NOT_FOUND' });
@@ -601,7 +727,7 @@ app.get('/api/invites/:albumId/cover', requireUser, wrap(async (req, res) => {
   res.send(Buffer.from(photo.data));
 }));
 
-app.post('/api/invites/:albumId/accept', requireUser, wrap(async (req, res) => {
+app.post('/api/invites/:albumId/accept', requireUser, requireVerified, wrap(async (req, res) => {
   const albumId = Number(req.params.albumId);
   const invite = await get(
     "SELECT * FROM invites WHERE album_id = ? AND email = ? AND status = 'pending'",
@@ -640,7 +766,7 @@ const avatarUpload = multer({
   fileFilter: (req, file, cb) => cb(null, ALLOWED_TYPES.has(file.mimetype)),
 });
 
-app.post('/api/me/avatar', requireUser, avatarUpload.single('avatar'), wrap(async (req, res) => {
+app.post('/api/me/avatar', requireUser, uploadGuard('avatar', 10), avatarUpload.single('avatar'), wrap(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'اختار صورة.', code: 'NO_PHOTOS' });
   const clean = images.clean(req.file.buffer);
   if (!clean) return res.status(400).json({ error: 'الملف ده مش صورة (JPG أو PNG أو WebP أو GIF).', code: 'NOT_AN_IMAGE' });
@@ -692,7 +818,7 @@ const coverUpload = multer({
   fileFilter: (req, file, cb) => cb(null, ALLOWED_TYPES.has(file.mimetype)),
 });
 
-app.post('/api/albums/:id/cover', requireUser, coverUpload.single('cover'), wrap(async (req, res) => {
+app.post('/api/albums/:id/cover', requireUser, uploadGuard('cover', 20), coverUpload.single('cover'), wrap(async (req, res) => {
   const album = await loadAlbum(req, res);
   if (!album) return;
   if (Number(album.owner_id) !== Number(req.user.id)) {
@@ -746,6 +872,7 @@ const upload = multer({
 app.post(
   '/api/albums/:id/photos',
   requireUser,
+  uploadGuard('photo', 120),
   upload.array('photos', MAX_FILES_PER_REQUEST),
   wrap(async (req, res) => {
     const album = await loadAlbum(req, res);

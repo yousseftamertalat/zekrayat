@@ -429,6 +429,31 @@ img { display: block; max-width: 100%; }
 .empty h2 { margin: 0 0 6px; font-size: var(--t-subtitle); font-weight: 700; }
 .empty p { margin: 0 auto 20px; color: var(--text-3); font-size: var(--t-small); max-width: 34ch; }
 
+/* ------------------------------------------------------------------ boot mark */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.boot-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  opacity: 0.85;
+  animation: boot-breathe 1.7s var(--ease) infinite;
+  box-shadow: 0 18px 40px -18px rgba(80, 40, 160, 0.55);
+}
+@keyframes boot-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  50% { transform: scale(1.045); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-mark { animation: none; opacity: 0.9; }
+}
+
 /* ------------------------------------------------------------------ skeleton */
 
 .skeleton { border-radius: var(--r-l); overflow: hidden; border: 1px solid var(--line); }
@@ -729,6 +754,67 @@ body.offline #app { padding-top: 34px; }
 .account-head .name { font-weight: 700; font-size: var(--t-subtitle); }
 .account-head .email { color: var(--text-3); font-size: var(--t-small); direction: ltr; text-align: start; }
 
+
+/* ------------------------------------------- account: email, password, devices */
+
+.account-block {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.account-block h3 {
+  margin: 0 0 12px;
+  font-size: var(--t-small);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-2);
+}
+.account-block .field { margin-bottom: 10px; }
+.account-muted { margin: 0; color: var(--text-3); font-size: var(--t-small); }
+
+.account-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.account-row .row-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-full);
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.account-row .row-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.account-row .row-copy strong { font-size: var(--t-small); font-weight: 700; }
+.account-row .row-copy span { font-size: var(--t-micro); color: var(--text-3); line-height: 1.5; }
+.account-row.good { border-color: rgba(72, 199, 142, 0.32); background: rgba(72, 199, 142, 0.10); }
+.account-row.good .row-mark { background: rgba(72, 199, 142, 0.18); color: #48c78e; }
+.account-row.warn { border-color: rgba(255, 176, 84, 0.34); background: rgba(255, 176, 84, 0.10); }
+.account-row.warn .row-mark { background: rgba(255, 176, 84, 0.18); color: #ffb054; }
+
+.block-btn { width: 100%; margin-top: 10px; }
+
+.session-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.session-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.session-row .row-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.session-row .row-copy strong { font-weight: 600; font-size: var(--t-small); }
+.session-row .row-copy span { font-size: var(--t-micro); color: var(--text-3); }
+
 /* ------------------------------------------------------------------ lightbox */
 
 .lightbox {
@@ -894,7 +980,7 @@ body.offline #app { padding-top: 34px; }
 
   --text: #17130f;
   --text-2: #56504a;
-  --text-3: #867d76;
+  --text-3: #6f6862;
 
   --accent: #dd3f57;
   --accent-soft: rgba(221, 63, 87, 0.12);
@@ -1210,7 +1296,7 @@ body.offline .toast { inset-block-start: calc(58px + env(safe-area-inset-top)); 
 
   --text: #1a1420;
   --text-2: #554d5e;
-  --text-3: #857b8c;
+  --text-3: #6b6373;
 
   --accent: #cf4a2f;
   --accent-soft: rgba(207, 74, 47, 0.12);
@@ -1973,7 +2059,10 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   position: relative;
   margin: 6px 0 16px;
   border-radius: 22px;
+  /* The frame owns the shape. Every image inside it is clipped to the frame's
+     own radius, so a photo's square corner can never cut across the curve. */
   overflow: hidden;
+  isolation: isolate;
   aspect-ratio: 16 / 10;
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -2028,6 +2117,26 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   background: linear-gradient(145deg, rgba(139, 92, 246, 0.18), rgba(236, 72, 153, 0.12));
 }
 
+/* Every photo sits inside a shaped container. The container owns the shape and
+   the photo is clipped to it, in one place, instead of per screen. */
+.card-media,
+.shot-media,
+.join-card,
+.lightbox-stage,
+.avatar {
+  overflow: hidden;
+  isolation: isolate;
+}
+.card-media img,
+.shot-media img,
+.join-cover,
+.avatar img,
+.album-cover img,
+.lightbox-stage img {
+  display: block;
+  border-radius: inherit;
+}
+
 /* ------------------------------------------------------- the studio credit */
 
 .brand-foot {
@@ -2070,3 +2179,99 @@ html[dir='rtl'] .brand-credit { font-family: 'Cairo', system-ui, sans-serif; }
 @media (max-height: 640px) {
   .brand-foot { margin-top: 14px; padding-top: 10px; }
 }
+
+/* ---------------------------------------------------- glass without blur */
+/* Old webviews have no backdrop-filter. Same tints, just opaque, so nothing
+   turns into grey mush or unreadable text. */
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+  :root {
+    --glass-bg: #14141b;
+    --glass-bg-strong: #101016;
+  }
+  :root[data-theme='light'] {
+    --glass-bg: #fbfaf8;
+    --glass-bg-strong: #ffffff;
+  }
+  .appbar, .toast, .sheet, .segmented, .btn-icon.solid,
+  .card-media .count, .lightbox-bar, .lightbox-foot, .lightbox-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* the cover frame reads as a glass edge over whatever the album is showing */
+.album-cover {
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-1);
+}
+
+/* ------------------------------------------------- cover composition pair */
+/* A: centred. The frame gives the subject room instead of slicing a portrait. */
+.album-cover.cover-centre {
+  aspect-ratio: 4 / 3;
+}
+.album-cover.cover-centre img {
+  object-position: center 32%;
+}
+
+/* B: depth. The image is lifted out of the frame: it overruns the top edge,
+   keeps its own rounded corner and drops a shadow on the frame, so a subject
+   with transparency reads as standing in front of the frame, the way the clock
+   sits behind the subject on a lock screen. */
+.album-cover.cover-depth {
+  overflow: visible;
+  border: 0;
+  /* An album cover is somebody's photo, so it is opaque and fills the frame:
+     no rise, and nothing drawn over the album name above it. The lift belongs
+     to the sign-in hero, where the subject has transparency to rise through. */
+  margin-top: 0;
+  box-shadow: inset 0 0 0 1px var(--glass-border), var(--shadow-1);
+}
+.album-cover.cover-depth img {
+  height: 116%;
+  margin-top: -16%;
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.18), rgba(236, 72, 153, 0.12));
+  box-shadow: 0 20px 36px -20px rgba(0, 0, 0, 0.5);
+}
+
+/* ------------------------------------------- depth: the figure rises out */
+/* The figure keeps its full height inside the frame, feet on the frame floor,
+   and only the top rises past the frame's edge. Nothing of the person is cut:
+   the overflow is at the top, never at the sides or the bottom. */
+.album-cover.cover-depth {
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  aspect-ratio: 4 / 5;
+  position: relative;
+}
+.album-cover.cover-depth::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 22px;
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.18), rgba(236, 72, 153, 0.12));
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-1);
+}
+.album-cover.cover-depth img {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.4));
+  z-index: 1;
+}
+
+/* the same on the sign-in stage */
+.charhero.cover-depth { overflow: visible; }
+.charhero.cover-depth img.char { height: 122%; }

@@ -20,6 +20,9 @@ const state = {
   lightbox: null, // { index }
   files: [],
   busy: false,
+  emailVerified: false,
+  verificationRequired: false,
+  sessions: null,
 };
 
 /* ------------------------------------------------------------------ utils */
@@ -185,7 +188,7 @@ function viewAuth() {
   return `
     <div class="auth">
       <div class="auth-card view">
-        <div class="charhero">
+        <div class="charhero cover-depth">
           <div class="top">
             <div class="chip">
               <img src="/icons/logo-mark.png" alt="" width="26" height="26" />
@@ -579,12 +582,85 @@ function sheetAccount() {
         ${icon('image', 'sm')} ${t('account.changePhoto')}
       </label>
       ${installRow()}
+      ${verifyBlock()}
+      ${passwordBlock()}
+      ${sessionsBlock()}
       ${settingsBlock()}
       <div class="sheet-actions">
         <button class="btn btn-outline" data-action="logout">${icon('logout', 'sm')} ${t('action.logout')}</button>
       </div>
     </section>
   `;
+}
+
+function verifyBlock() {
+  if (!state.verificationRequired) return '';
+  if (state.emailVerified) {
+    return `
+      <div class="account-row good">
+        <span class="row-mark">${icon('check', 'sm')}</span>
+        <span class="row-copy"><strong>${t('verify.confirmed')}</strong><span>${t('verify.confirmedSub')}</span></span>
+      </div>`;
+  }
+  return `
+    <div class="account-block">
+      <div class="account-row warn">
+        <span class="row-mark">${icon('mail', 'sm')}</span>
+        <span class="row-copy"><strong>${t('verify.pending')}</strong><span>${t('verify.pendingSub')}</span></span>
+      </div>
+      <button class="btn btn-outline sm block-btn" data-action="send-verify">${t('verify.send')}</button>
+    </div>`;
+}
+
+function passwordBlock() {
+  return `
+    <form class="account-block" id="password-form" novalidate autocomplete="off">
+      <h3>${t('pw.title')}</h3>
+      <div class="field">
+        <label for="pw-current">${t('pw.current')}</label>
+        <input id="pw-current" name="current" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••" />
+      </div>
+      <div class="field">
+        <label for="pw-next">${t('pw.next')}</label>
+        <input id="pw-next" name="next" type="password" autocomplete="new-password" dir="ltr" placeholder="${t('pw.hint')}" />
+      </div>
+      <div class="field">
+        <label for="pw-confirm">${t('pw.confirm')}</label>
+        <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" dir="ltr" placeholder="••••••••" />
+      </div>
+      <div class="form-error" id="password-error"></div>
+      <button class="btn btn-outline sm block-btn" type="submit">${t('pw.save')}</button>
+    </form>`;
+}
+
+function sessionsBlock() {
+  const list = state.sessions;
+  const rows = list === null
+    ? `<p class="account-muted">${t('sessions.loading')}</p>`
+    : list.map((s) => `
+        <li class="session-row">
+          <span class="row-copy">
+            <strong>${esc(s.device)}</strong>
+            <span>${s.current ? t('sessions.this') : t('sessions.lastSeen', { when: timeAgo(s.last_seen) })}</span>
+          </span>
+          ${s.current || !s.id ? '' : `<button class="btn-icon sm" data-action="revoke-session" data-sid="${esc(s.id)}" aria-label="${t('sessions.revoke')}">${icon('close', 'sm')}</button>`}
+        </li>`).join('');
+  return `
+    <div class="account-block">
+      <h3>${t('sessions.title')}</h3>
+      ${list === null ? rows : `<ul class="session-list">${rows}</ul>`}
+      ${list && list.length > 1 ? `<button class="btn btn-quiet sm block-btn" data-action="revoke-others">${t('sessions.signOutOthers')}</button>` : ''}
+    </div>`;
+}
+
+async function loadSessions() {
+  try {
+    const { sessions } = await api('/api/sessions');
+    state.sessions = Array.isArray(sessions) ? sessions : [];
+  } catch {
+    state.sessions = [];
+  }
+  if (state.sheet && state.sheet.type === 'account') renderOverlay();
 }
 
 function installRow() {
@@ -1058,14 +1134,29 @@ async function route() {
 
 async function boot() {
   try {
-    const { user, limits } = await api('/api/me');
+    const { user, limits, email_verified, verification_required } = await api('/api/me');
     state.user = user;
+    state.emailVerified = Boolean(email_verified);
+    state.verificationRequired = Boolean(verification_required);
     if (limits && limits.maxUploadMb) state.limits = limits;
     if (user) await loadInvites();
   } catch {
     state.user = null;
   }
   await route();
+
+  // Landing back from a confirmation link. The query is dropped so a reload
+  // does not replay it.
+  const landed = new URLSearchParams(location.search).get('verify');
+  if (landed) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (landed === 'ok') {
+      state.emailVerified = true;
+      toast(t('verify.done'));
+    } else {
+      toast(t('verify.expired'));
+    }
+  }
 
   const firstVisit = state.user && !localStorage.getItem(`zk.welcome.${state.user.id}`);
   if (firstVisit) {
@@ -1471,8 +1562,45 @@ document.addEventListener('click', async (event) => {
 
     case 'account':
       state.sheet = { type: 'account' };
+      state.sessions = null;
       renderOverlay();
+      loadSessions();
       return;
+
+    case 'send-verify': {
+      if (target.dataset.busy === '1') return;
+      target.dataset.busy = '1';
+      try {
+        await api('/api/auth/verify/send', { method: 'POST' });
+        toast(t('verify.sent'));
+      } catch (error) {
+        toast(error.message);
+      }
+      target.dataset.busy = '';
+      return;
+    }
+
+    case 'revoke-session': {
+      try {
+        await api(`/api/sessions/${encodeURIComponent(target.dataset.sid)}`, { method: 'DELETE' });
+        toast(t('sessions.revoked'));
+        await loadSessions();
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
+
+    case 'revoke-others': {
+      try {
+        await api('/api/sessions', { method: 'DELETE' });
+        toast(t('sessions.revoked'));
+        await loadSessions();
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
 
     case 'album-menu':
       state.sheet = { type: 'album-menu' };
@@ -1687,6 +1815,34 @@ document.addEventListener('submit', async (event) => {
       submit.disabled = false;
       submit.textContent = state.authMode === 'signup' ? t('auth.submitSignup') : t('auth.submitLogin');
     }
+    return;
+  }
+
+  if (form.id === 'password-form') {
+    event.preventDefault();
+    const errorEl = document.getElementById('password-error');
+    const submit = form.querySelector('button[type="submit"]');
+    errorEl.textContent = '';
+    if (form.next.value !== form.confirm.value) {
+      errorEl.textContent = t('pw.mismatch');
+      return;
+    }
+    submit.disabled = true;
+    submit.innerHTML = '<span class="spinner"></span>';
+    try {
+      await api('/api/auth/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ current: form.current.value, next: form.next.value }),
+      });
+      form.reset();
+      toast(t('pw.saved'));
+      await loadSessions();
+    } catch (error) {
+      errorEl.textContent = error.message;
+    }
+    submit.disabled = false;
+    submit.textContent = t('pw.save');
     return;
   }
 
