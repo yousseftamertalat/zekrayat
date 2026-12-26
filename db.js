@@ -107,6 +107,16 @@ async function init() {
     )
   `);
   await client.execute('CREATE INDEX IF NOT EXISTS photos_album ON photos(album_id, created_at DESC)');
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS album_covers (
+      album_id   INTEGER PRIMARY KEY,
+      mime_type  TEXT NOT NULL,
+      size       INTEGER NOT NULL,
+      data       BLOB NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_by INTEGER
+    )
+  `);
 
   // migrations (safe to run on every boot)
   for (const statement of [

@@ -262,6 +262,7 @@ const albumFields = `
   (SELECT COUNT(*) FROM album_members m2 WHERE m2.album_id = a.id) AS member_count,
   (SELECT COUNT(*) FROM photos p WHERE p.album_id = a.id) AS photo_count,
   (SELECT p.id FROM photos p WHERE p.album_id = a.id ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS cover_id,
+  (SELECT c.updated_at FROM album_covers c WHERE c.album_id = a.id) AS cover_stamp,
   (SELECT u.name FROM users u WHERE u.id = a.owner_id) AS owner_name
 `;
 
@@ -275,7 +276,11 @@ function shapeAlbum(row) {
     member_count: Number(row.member_count),
     photo_count: Number(row.photo_count),
     owner_name: row.owner_name,
-    cover_url: row.cover_id ? `/photos/${Number(row.cover_id)}` : null,
+    cover_url: row.cover_stamp
+      ? `/api/albums/${Number(row.id)}/cover?v=${encodeURIComponent(row.cover_stamp)}`
+      : row.cover_id
+        ? `/photos/${Number(row.cover_id)}`
+        : null,
   };
 }
 
@@ -463,7 +468,8 @@ app.get('/api/join/:token', wrap(async (req, res) => {
     `SELECT l.token, l.album_id, l.expires_at, l.used_by, l.revoked_at,
             a.name AS album_name, u.name AS owner_name,
             (SELECT COUNT(*) FROM photos p WHERE p.album_id = l.album_id) AS photo_count,
-            (SELECT COUNT(*) FROM album_members m WHERE m.album_id = l.album_id) AS member_count
+            (SELECT COUNT(*) FROM album_members m WHERE m.album_id = l.album_id) AS member_count,
+            (SELECT c.updated_at FROM album_covers c WHERE c.album_id = l.album_id) AS cover_stamp
      FROM invite_links l
      JOIN albums a ON a.id = l.album_id
      JOIN users u ON u.id = a.owner_id
@@ -483,8 +489,30 @@ app.get('/api/join/:token', wrap(async (req, res) => {
     owner_name: row.owner_name,
     photo_count: Number(row.photo_count),
     member_count: Number(row.member_count),
+    cover_url: row.cover_stamp || Number(row.photo_count) > 0 ? `/api/join/${encodeURIComponent(String(row.token))}/cover` : null,
     expires_at: row.expires_at,
   });
+}));
+
+// The card that sells the album to someone holding a link. Same secret as the
+// preview itself: the unguessable token, and nothing else.
+app.get('/api/join/:token/cover', wrap(async (req, res) => {
+  const row = await get('SELECT album_id, expires_at, used_by, revoked_at FROM invite_links WHERE token = ?', [
+    String(req.params.token),
+  ]);
+  if (!row || row.revoked_at || row.used_by || new Date(row.expires_at).getTime() < Date.now()) {
+    return res.status(404).json({ error: 'مفيش صورة.', code: 'PHOTO_NOT_FOUND' });
+  }
+  const cover = await get('SELECT mime_type, data FROM album_covers WHERE album_id = ?', [Number(row.album_id)]);
+  const shot =
+    cover ||
+    (await get('SELECT mime_type, data FROM photos WHERE album_id = ? ORDER BY created_at DESC, id DESC LIMIT 1', [
+      Number(row.album_id),
+    ]));
+  if (!shot) return res.status(404).json({ error: 'مفيش صورة.', code: 'PHOTO_NOT_FOUND' });
+  res.setHeader('Content-Type', shot.mime_type || 'image/jpeg');
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.send(Buffer.from(shot.data));
 }));
 
 app.post('/api/join/:token', requireUser, wrap(async (req, res) => {
@@ -543,7 +571,7 @@ app.get('/api/invites', requireUser, wrap(async (req, res) => {
       owner_name: row.owner_name,
       photo_count: Number(row.photo_count),
       created_at: row.created_at,
-      cover_url: row.cover_id ? `/api/invites/${Number(row.album_id)}/cover` : null,
+      cover_url: row.cover_stamp ? `/api/invites/${Number(row.album_id)}/cover` : row.cover_id ? `/api/invites/${Number(row.album_id)}/cover` : null,
     })),
   });
 }));
@@ -554,6 +582,13 @@ app.get('/api/invites/:albumId/cover', requireUser, wrap(async (req, res) => {
   const albumId = Number(req.params.albumId);
   const invite = await get("SELECT * FROM invites WHERE album_id = ? AND email = ? AND status = 'pending'", [albumId, req.user.email]);
   if (!invite) return res.status(403).json({ error: 'مش عضو في الألبوم ده.', code: 'NOT_MEMBER' });
+
+  const cover = await get('SELECT mime_type, data FROM album_covers WHERE album_id = ?', [albumId]);
+  if (cover) {
+    res.setHeader('Content-Type', cover.mime_type || 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    return res.send(Buffer.from(cover.data));
+  }
 
   const photo = await get(
     'SELECT id, mime_type, data FROM photos WHERE album_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
@@ -647,6 +682,57 @@ app.get('/api/users/:id/avatar', requireUser, wrap(async (req, res) => {
   res.setHeader('Content-Type', row.avatar_mime || 'image/jpeg');
   res.setHeader('Cache-Control', 'private, max-age=86400');
   res.send(Buffer.from(row.avatar_data));
+}));
+
+/* ------------------------------------------------------------- album cover */
+
+const coverUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: Math.min(MAX_UPLOAD_BYTES, 8 * 1024 * 1024), files: 1 },
+  fileFilter: (req, file, cb) => cb(null, ALLOWED_TYPES.has(file.mimetype)),
+});
+
+app.post('/api/albums/:id/cover', requireUser, coverUpload.single('cover'), wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+  if (Number(album.owner_id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: 'الغلاف بيتغير من صاحب الألبوم بس.', code: 'NOT_OWNER' });
+  }
+  if (!req.file) return res.status(400).json({ error: 'اختار صورة.', code: 'NO_PHOTOS' });
+  const clean = images.clean(req.file.buffer);
+  if (!clean) return res.status(400).json({ error: 'الملف ده مش صورة (JPG أو PNG أو WebP أو GIF).', code: 'NOT_AN_IMAGE' });
+  const stamp = now();
+  await run(
+    `INSERT INTO album_covers (album_id, mime_type, size, data, updated_at, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(album_id) DO UPDATE SET mime_type = excluded.mime_type, size = excluded.size,
+       data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+    [Number(album.id), clean.mime, clean.data.length, clean.data, stamp, req.user.id],
+  );
+  res.json({ ok: true, cover_url: `/api/albums/${Number(album.id)}/cover?v=${encodeURIComponent(stamp)}` });
+}));
+
+app.delete('/api/albums/:id/cover', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+  if (Number(album.owner_id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: 'الغلاف بيتغير من صاحب الألبوم بس.', code: 'NOT_OWNER' });
+  }
+  await run('DELETE FROM album_covers WHERE album_id = ?', [Number(album.id)]);
+  res.json({ ok: true });
+}));
+
+// Members see the cover; nobody outside the album does.
+app.get('/api/albums/:id/cover', requireUser, wrap(async (req, res) => {
+  const albumId = Number(req.params.id);
+  if (!(await membership(albumId, req.user.id))) {
+    return res.status(404).json({ error: 'الألبوم مش موجود.', code: 'ALBUM_NOT_FOUND' });
+  }
+  const row = await get('SELECT mime_type, data FROM album_covers WHERE album_id = ?', [albumId]);
+  if (!row) return res.status(404).json({ error: 'مفيش غلاف.', code: 'PHOTO_NOT_FOUND' });
+  res.setHeader('Content-Type', row.mime_type || 'image/jpeg');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.send(Buffer.from(row.data));
 }));
 
 /* ------------------------------------------------------------------ uploads */

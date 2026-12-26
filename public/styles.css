@@ -1967,6 +1967,67 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   .charhero img.char { transition: none; }
 }
 
+/* ------------------------------------------------------------- album cover */
+
+.album-cover {
+  position: relative;
+  margin: 6px 0 16px;
+  border-radius: 22px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.album-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.album-cover img.loaded { opacity: 1; }
+.album-cover.is-fresh img { animation: coverIn 0.55s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+@keyframes coverIn {
+  from { transform: scale(1.06); filter: blur(7px); opacity: 0; }
+  to { transform: none; filter: none; opacity: 1; }
+}
+
+.menu-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 15px 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: start;
+}
+.menu-row:hover { opacity: 0.82; }
+.menu-row.danger { color: #ff6b7d; }
+
+.join-card.has-cover { padding-top: 0; overflow: hidden; }
+.join-cover {
+  display: block;
+  width: calc(100% + 2 * var(--p-card, 20px));
+  margin: 0 calc(-1 * var(--p-card, 20px)) 18px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+/* A cover with transparency sits on a tinted plate instead of showing the card
+   through it, so it reads as a stage rather than a hole. */
+.album-cover img,
+.join-cover {
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.18), rgba(236, 72, 153, 0.12));
+}
+
 /* ------------------------------------------------------- the studio credit */
 
 .brand-foot {

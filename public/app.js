@@ -387,6 +387,12 @@ function viewAlbum() {
       <div class="shell view">
         ${albumTopBar(album, isOwner)}
 
+        ${album.cover_url ? `
+          <div class="album-cover${state.coverFresh ? ' is-fresh' : ''}">
+            <img src="${esc(album.cover_url)}" alt="" data-img />
+          </div>` : ''}
+        <input id="cover-input" type="file" accept="image/*" hidden />
+
         <header class="album-hero">
           ${album.description ? `<p class="desc">${esc(album.description)}</p>` : ''}
           <div class="album-stats">
@@ -906,6 +912,32 @@ function renderApp() {
 }
 
 let overlay = document.getElementById('overlay');
+function sheetAlbumMenu() {
+  const album = state.album.album;
+  return `
+    <div class="scrim" data-action="close-sheet"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('sheet.menu.title')}">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <h2>${t('sheet.menu.title')}</h2>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
+      </div>
+      <div class="menu-list">
+        <button class="menu-row" type="button" data-action="pick-cover">
+          ${icon('images', 'sm')}<span>${t('cover.change')}</span>
+        </button>
+        ${album.cover_url ? `
+        <button class="menu-row" type="button" data-action="reset-cover">
+          ${icon('camera', 'sm')}<span>${t('cover.reset')}</span>
+        </button>` : ''}
+        <button class="menu-row danger" type="button" data-action="delete-album">
+          ${icon('trash', 'sm')}<span>${t('album.delete')}</span>
+        </button>
+      </div>
+    </section>
+  `;
+}
+
 function renderOverlay() {
   if (!overlay) {
     overlay = document.createElement('div');
@@ -924,6 +956,7 @@ function renderOverlay() {
       invites: sheetInvites,
       'ios-guide': sheetIosGuide,
       confirm: sheetConfirm,
+      'album-menu': sheetAlbumMenu,
     }[state.sheet.type]?.() || '');
   }
   overlay.innerHTML = parts.join('');
@@ -1095,7 +1128,8 @@ function viewJoin() {
   return `
     <main class="main"><div class="shell join-screen">
       ${mark}
-      <div class="join-card">
+      <div class="join-card${join.cover_url ? ' has-cover' : ''}">
+        ${join.cover_url ? `<img class="join-cover" src="${esc(join.cover_url)}" alt="" data-img />` : ''}
         <p class="eyebrow">${t('join.title')}</p>
         <h1 class="join-name">${esc(join.album_name)}</h1>
         <p class="join-by">${t('join.by', { name: join.owner_name })}</p>
@@ -1441,6 +1475,30 @@ document.addEventListener('click', async (event) => {
       return;
 
     case 'album-menu':
+      state.sheet = { type: 'album-menu' };
+      renderOverlay();
+      return;
+
+    case 'pick-cover': {
+      const input = document.getElementById('cover-input');
+      if (input) input.click();
+      return;
+    }
+
+    case 'reset-cover': {
+      try {
+        await api(`/api/albums/${state.album.album.id}/cover`, { method: 'DELETE' });
+        state.album.album.cover_url = null;
+        state.sheet = null;
+        render();
+        toast(t('cover.resetDone'));
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
+
+    case 'delete-album':
       state.sheet = {
         type: 'confirm',
         title: t('confirm.album.title'),
@@ -1550,6 +1608,26 @@ document.addEventListener('keydown', (event) => {
 });
 
 document.addEventListener('change', async (event) => {
+  if (event.target.id === 'cover-input') {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append('cover', file);
+    try {
+      const result = await api(`/api/albums/${state.album.album.id}/cover`, { method: 'POST', body: form });
+      state.album.album.cover_url = result.cover_url;
+      state.coverFresh = true;
+      state.sheet = null;
+      render();
+      toast(t('cover.saved'));
+      setTimeout(() => {
+        state.coverFresh = false;
+      }, 900);
+    } catch (error) {
+      toast(error.message);
+    }
+    return;
+  }
   if (event.target.id === 'avatar-input') {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
