@@ -198,6 +198,10 @@ img { display: block; max-width: 100%; }
   border-radius: 50%;
   display: grid;
   place-items: center;
+  /* The photo is pinned to the box rather than laid out in it: a percentage
+     height inside a grid row sized by its content resolves to auto, which let
+     the image keep its own aspect ratio and spill out of the circle. */
+  position: relative;
   width: 30px; height: 30px;
   font-size: 12.5px;
   font-weight: 700;
@@ -1708,7 +1712,7 @@ body {
 
 /* --- avatars, badges, invitations, profile photo --- */
 
-.avatar .avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.avatar .avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
 .avatar .avatar-initial { line-height: 1; }
 .avatar.lg { width: 58px; height: 58px; font-size: 21px; }
 
