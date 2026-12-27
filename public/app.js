@@ -1136,10 +1136,11 @@ function closeOverlay(done) {
    the language: left in Arabic, right in English. */
 const DRAWER_EDGE = 28;
 let drawerDrag = null;
-// When a drag that started on the photo in the bar is what opened the drawer.
-// The click that follows such a drag belongs to the gesture, not to the person
-// asking for the account sheet, so it is dropped (see the click guard below).
-let photoDragAt = 0;
+// When a drag opened the drawer. The click that follows it belongs to the
+// gesture, not to the person asking for the account sheet, so it is dropped
+// (see the click guard below).
+let swallowClickAt = 0;
+function swallowGestureClick() { swallowClickAt = performance.now(); }
 
 function drawerOpensLeft() {
   return getComputedStyle(document.documentElement).direction === 'rtl';
@@ -1221,7 +1222,7 @@ document.addEventListener('pointerdown', (event) => {
     return;
   }
   if (!fromEdge && !onPhoto) return;
-  drawerDrag = { mode: 'open', fromPhoto: onPhoto, x: event.clientX, y: event.clientY, active: false, at: performance.now() };
+  drawerDrag = { mode: 'open', fromPhoto: onPhoto, x: event.clientX, y: event.clientY, lastX: event.clientX, lastAt: performance.now(), prevX: event.clientX, prevAt: performance.now(), active: false, at: performance.now() };
 }, { passive: true });
 
 document.addEventListener('pointermove', (event) => {
@@ -1237,7 +1238,6 @@ document.addEventListener('pointermove', (event) => {
     drawerDrag.active = true;
     if (drawerDrag.mode === 'open') {
       openDrawer();
-      if (drawerDrag.fromPhoto) photoDragAt = performance.now();
       const panel = drawerPanel();
       if (panel) { panel.classList.add('is-dragging'); panel.classList.remove('is-open'); }
     } else {
@@ -1246,43 +1246,74 @@ document.addEventListener('pointermove', (event) => {
     }
   }
 
+  drawerDrag.prevX = drawerDrag.lastX;
+  drawerDrag.prevAt = drawerDrag.lastAt;
+  drawerDrag.lastX = event.clientX;
+  drawerDrag.lastAt = performance.now();
   const width = Math.max(1, window.innerWidth * 0.86);
-  const travelled = drawerDrag.mode === 'open' ? Math.abs(dx) : Math.abs(dx);
-  setDrawerProgress(Math.min(1, Math.max(0, 1 - travelled / width)));
+  setDrawerProgress(Math.min(1, Math.max(0, 1 - Math.abs(dx) / width)));
 }, { passive: true });
+
+/* The panel goes away without a performance: a drag that changed its mind
+   leaves nothing half-open to snap back from. */
+function discardDrawer() {
+  const opener = document.querySelector('[data-action="account"]');
+  if (opener) opener.setAttribute('aria-expanded', 'false');
+  state.drawer = false;
+  renderOverlay();
+  if (history.state && history.state.zkDrawer) {
+    try { history.back(); } catch { /* history is not always writable */ }
+  }
+}
+
+function settleDrawerOpen() {
+  const panel = drawerPanel();
+  if (panel) { panel.classList.add('is-open'); panel.style.transform = ''; }
+  const scrim = overlay && overlay.querySelector('.drawer-scrim');
+  if (scrim) scrim.style.opacity = '';
+}
 
 function endDrawerDrag(event) {
   if (!drawerDrag || !drawerDrag.active) { drawerDrag = null; return; }
-  const dx = event.clientX - drawerDrag.x;
-  const elapsed = Math.max(1, performance.now() - drawerDrag.at);
-  const speed = Math.abs(dx) / elapsed;
+  const drag = drawerDrag;
+  drawerDrag = null;
+
+  const dx = event.clientX - drag.x;
+  // How fast the finger was moving over its last step, not on average: a flick
+  // that paused at the start is still a flick. The release itself carries the
+  // same coordinates as the last move, so the speed comes from the last two
+  // moves rather than from the pointerup.
+  const recent = Math.max(1, drag.lastAt - drag.prevAt);
+  const speed = Math.abs(drag.lastX - drag.prevX) / recent;
   const width = Math.max(1, window.innerWidth * 0.86);
-  const progress = Math.min(1, Math.max(0, 1 - Math.abs(dx) / width));
-  const settlingOpen = drawerDrag.mode === 'open'
-    ? progress < 0.62 || (speed > 0.45 && progress < 0.95)
-    : progress > 0.55 && speed < 0.45;
+  const travelled = Math.abs(dx) / width;
 
   const panel = drawerPanel();
-  drawerDrag = null;
   if (panel) panel.classList.remove('is-dragging');
-  if (settlingOpen) {
-    if (panel) { panel.classList.add('is-open'); panel.style.transform = ''; }
-    const scrim = overlay && overlay.querySelector('.drawer-scrim');
-    if (scrim) scrim.style.opacity = '';
-  } else {
-    closeDrawer();
+
+  if (drag.mode === 'open') {
+    // A person swipes short. A sixth of the panel is a decision; so is a quick
+    // flick that has clearly started. Anything less is a change of mind, and it
+    // is dropped at once instead of bouncing back into view.
+    const opens = event.type !== 'pointercancel' && (travelled >= 0.15 || (speed >= 0.25 && travelled >= 0.05));
+    if (opens) { settleDrawerOpen(); swallowGestureClick(); } else { discardDrawer(); }
+    return;
   }
+
+  // Closing: far enough out, or flicked out, and it goes. Otherwise it returns.
+  if (travelled >= 0.3 || speed >= 0.5) discardDrawer(); else settleDrawerOpen();
 }
 document.addEventListener('pointerup', endDrawerDrag, { passive: true });
 document.addEventListener('pointercancel', endDrawerDrag, { passive: true });
 
-// A drag that began on the photo ends with the finger over the scrim, and the
-// click the browser sends next would land on that scrim and shut the drawer the
-// same gesture just opened. It is caught in the capture phase so nothing acts
-// on it, and a tap, which never activates a drag, is untouched.
+// A drag ends with the finger over the scrim, and the click the browser sends
+// next lands on that scrim and shuts the drawer the same gesture just opened.
+// The first click after a drag that opened the panel belongs to that gesture,
+// whichever edge it started from, so it is caught in the capture phase before
+// anything acts on it. A tap never opens a drag, so a tap is never swallowed.
 document.addEventListener('click', (event) => {
-  if (!photoDragAt || performance.now() - photoDragAt > 600) return;
-  photoDragAt = 0;
+  if (!swallowClickAt || performance.now() - swallowClickAt > 400) return;
+  swallowClickAt = 0;
   event.preventDefault();
   event.stopPropagation();
 }, true);
