@@ -1415,7 +1415,7 @@ body.offline #app { padding-top: 34px; }
   --glass-highlight: rgba(255, 255, 255, 0.11);
   --glass-blur: 26px;
   --glass-sat: 180%;
-  --scrim: rgba(4, 4, 6, 0.52);
+  --scrim: rgba(4, 4, 6, 0.60);
   color-scheme: dark;
 }
 
@@ -1444,7 +1444,7 @@ body.offline #app { padding-top: 34px; }
   --glass-bg-strong: rgba(255, 255, 255, 0.84);
   --glass-border: rgba(255, 255, 255, 0.9);
   --glass-highlight: rgba(255, 255, 255, 0.95);
-  --scrim: rgba(38, 30, 24, 0.26);
+  --scrim: rgba(38, 30, 24, 0.50);
   color-scheme: light;
 }
 
@@ -1469,8 +1469,11 @@ body {
 
 .scrim {
   background: var(--scrim);
-  backdrop-filter: blur(10px) saturate(130%);
-  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  /* The sheet is frosted glass, so what is behind it has to be texture and
+     colour, not a face or a red button reading through. Double the radius and
+     a real tint, in both themes. */
+  backdrop-filter: blur(20px) saturate(120%);
+  -webkit-backdrop-filter: blur(20px) saturate(120%);
 }
 
 .sheet {
@@ -1736,7 +1739,7 @@ body.offline .toast { inset-block-start: calc(58px + env(safe-area-inset-top)); 
   --glass-bg-strong: rgba(19, 16, 41, 0.78);
   --glass-border: rgba(198, 186, 255, 0.14);
   --glass-highlight: rgba(214, 204, 255, 0.12);
-  --scrim: rgba(6, 4, 18, 0.55);
+  --scrim: rgba(6, 4, 18, 0.60);
 }
 
 :root[data-theme='light'] {
@@ -1760,7 +1763,7 @@ body.offline .toast { inset-block-start: calc(58px + env(safe-area-inset-top)); 
   --glass-bg-strong: rgba(255, 255, 255, 0.86);
   --glass-border: rgba(255, 255, 255, 0.9);
   --glass-highlight: rgba(255, 255, 255, 0.95);
-  --scrim: rgba(38, 26, 30, 0.26);
+  --scrim: rgba(38, 26, 30, 0.50);
 }
 
 body {

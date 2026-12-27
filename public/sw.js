@@ -6,7 +6,7 @@
    Bump VERSION on a release that changes the shell files.
    ========================================================================== */
 
-const VERSION = 'v17';
+const VERSION = 'v18';
 const SHELL_CACHE = `zekrayat-shell-${VERSION}`;
 const MEDIA_CACHE = `zekrayat-media-${VERSION}`;
 
