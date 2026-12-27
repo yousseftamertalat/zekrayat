@@ -2541,7 +2541,6 @@ html[data-theme='light'] .charhero {
   width: auto;
   display: block;
   z-index: 2;
-  filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.42));
   opacity: 0;
   transition: opacity 0.14s ease;
   will-change: opacity;
@@ -2574,9 +2573,7 @@ html[data-theme='light'] .charhero {
 .charhero.is-peek img.char-rest,
 .charhero.is-peek img.char-look { opacity: 0; }
 .charhero.is-peek img.char-peek { opacity: 1; }
-html[data-theme='light'] .charhero img.char {
-  filter: drop-shadow(0 22px 30px rgba(18, 8, 34, 0.55));
-}
+
 .charhero .top {
   position: absolute;
   top: 0;
