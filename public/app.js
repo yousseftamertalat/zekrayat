@@ -235,10 +235,8 @@ function viewAuth() {
             </button>
           </div>
           <img class="char char-rest float" src="/img/char/rest.webp" alt="" draggable="false" />
+          <img class="char char-look float" src="/img/char/look.webp" alt="" draggable="false" />
           <img class="char char-peek float" src="/img/char/peek.webp" alt="" draggable="false" />
-          <span class="char-badge" aria-hidden="true">
-            <img src="/icons/logo-mark.png" alt="" width="96" height="96" />
-          </span>
         </div>
 
         <div class="auth-body">
@@ -1105,19 +1103,27 @@ function lightbox() {
   `;
 }
 
-/* The rest pose is his own portrait; the peek pose is the same character with
-   his hands over his eyes. Typing a password is the moment he looks away. */
+/* Three poses of the same person: rest, looking down at the name field, and
+   both hands over his eyes while a password is being typed. The password wins,
+   the name (focused or already filled) comes second, rest is the floor. The
+   poses still change when motion is reduced; only the cross-fade is dropped,
+   which the stylesheet does. */
 function initCharStates(scope) {
   const stage = scope.querySelector('.charhero');
   if (!stage) return;
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const nameField = scope.querySelector('#name');
   const sync = (el) => {
-    if (calm) return;
-    if (el && el.type === 'password') stage.classList.add('is-peek');
-    else stage.classList.remove('is-peek');
+    const active = el && scope.contains(el) ? el : null;
+    const onPassword = Boolean(active && active.type === 'password');
+    const filled = Boolean(nameField && nameField.value.trim());
+    const onName = Boolean(active && nameField && active === nameField);
+    stage.classList.toggle('is-peek', onPassword);
+    stage.classList.toggle('is-look', !onPassword && (onName || filled));
   };
   scope.addEventListener('focusin', (e) => sync(e.target));
   scope.addEventListener('focusout', () => setTimeout(() => sync(document.activeElement), 0));
+  scope.addEventListener('input', (e) => sync(e.target));
+  sync(null);
 }
 
 /* ---------------------------------------------------------------- render */

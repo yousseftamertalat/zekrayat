@@ -2491,55 +2491,72 @@ html[dir='rtl'] .link-row { padding: 9px 12px 9px 10px; }
 
 /* ------------------------------------------------------- the character hero */
 
+/* The stage is the page, not a card: it runs to the screen edges, has no
+   border, no radius and no shadow, and its light dissolves into the page
+   underneath instead of stopping on an edge. The figure stands on the page and
+   crosses the stage's own bottom edge. */
 .charhero {
   position: relative;
-  margin: 14px var(--p-gutter) 0;
-  /* 296 put the primary button below the fold on a 393x852 phone; the figure
-     scales with the card, so the composition is unchanged, only shorter */
-  height: 248px;
+  margin: -24px 0 0;
+  /* 248 put the primary button below the fold on a 393x852 phone; the figure
+     scales with the stage, so the composition is unchanged, only shorter */
+  height: 272px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  border-radius: 30px;
-  overflow: hidden;
+  overflow: visible;
   isolation: isolate;
   background:
-    radial-gradient(72% 56% at 50% 22%, rgba(150, 105, 255, 0.55) 0%, rgba(150, 105, 255, 0) 72%),
+    radial-gradient(72% 56% at 50% 26%, rgba(150, 105, 255, 0.58) 0%, rgba(150, 105, 255, 0) 72%),
     linear-gradient(170deg, #2c1b4c 0%, #1b1130 58%, #150e26 100%);
-  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 html[data-theme='light'] .charhero {
   background:
-    radial-gradient(72% 56% at 50% 22%, rgba(162, 122, 255, 0.52) 0%, rgba(162, 122, 255, 0) 74%),
+    radial-gradient(72% 56% at 50% 26%, rgba(162, 122, 255, 0.55) 0%, rgba(162, 122, 255, 0) 74%),
     linear-gradient(170deg, #3b2364 0%, #2a1849 60%, #24143f 100%);
-  border-color: rgba(58, 28, 100, 0.20);
-  box-shadow: 0 20px 44px -20px rgba(52, 24, 92, 0.50);
+}
+/* the light fades out behind the figure, so the stage has no bottom edge to
+   read as the bottom of a card; it sits under the figure, never over it */
+.charhero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 190px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 100%);
 }
 .charhero img.char {
   position: absolute;
-  bottom: 0;
+  /* the figure's waist lands past the stage's own bottom edge, on the page */
+  bottom: -34px;
   /* centred by equal auto margins rather than a percentage offset: the image's
      width follows its height, so a fixed -37.5% margin drifted right as the
      figure grew and crowded the pill on a 360 screen */
   inset-inline: 0;
   margin-inline: auto;
-  height: 100%;
+  height: calc(100% + 92px);
   width: auto;
   display: block;
+  z-index: 2;
   filter: drop-shadow(0 26px 34px rgba(0, 0, 0, 0.42));
   opacity: 0;
-  transition: opacity 0.18s ease;
+  transition: opacity 0.14s ease;
   will-change: opacity;
-  -webkit-mask-image: linear-gradient(180deg, #000 58%, rgba(0, 0, 0, 0) 97%);
-  mask-image: linear-gradient(180deg, #000 58%, rgba(0, 0, 0, 0) 97%);
+  /* only the last few pixels soften, so the crop at his waist does not end on a
+     hard line over the page; the body itself is never faded */
+  -webkit-mask-image: linear-gradient(180deg, #000 90%, rgba(0, 0, 0, 0) 99.5%);
+  mask-image: linear-gradient(180deg, #000 90%, rgba(0, 0, 0, 0) 99.5%);
 }
+/* behind the figure, never on him */
 .char-badge {
   position: absolute;
-  left: 16px;
-  bottom: 14px;
-  width: 92px;
-  height: 92px;
-  z-index: 2;
+  left: 10px;
+  bottom: 96px;
+  width: 84px;
+  height: 84px;
+  opacity: 0.94;
+  z-index: 0;
   display: block;
   filter: drop-shadow(0 16px 22px rgba(10, 4, 24, 0.55));
 }
@@ -2550,7 +2567,10 @@ html[data-theme='light'] .charhero {
   border-radius: 23%;
 }
 .charhero img.char-rest { opacity: 1; }
-.charhero.is-peek img.char-rest { opacity: 0; }
+.charhero.is-look img.char-rest { opacity: 0; }
+.charhero.is-look img.char-look { opacity: 1; }
+.charhero.is-peek img.char-rest,
+.charhero.is-peek img.char-look { opacity: 0; }
 .charhero.is-peek img.char-peek { opacity: 1; }
 html[data-theme='light'] .charhero img.char {
   filter: drop-shadow(0 22px 30px rgba(18, 8, 34, 0.55));
@@ -2560,6 +2580,7 @@ html[data-theme='light'] .charhero img.char {
   top: 0;
   inset-inline: 4px;
   z-index: 3;
+  padding-top: calc(env(safe-area-inset-top) + 12px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2595,9 +2616,19 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   50% { transform: translateY(-7px); }
 }
 .float { animation: charFloat 6s ease-in-out infinite; }
+/* a 393x852 phone is the shortest screen this has to fit: the stage gives back
+   the height the sign-up tab's extra field needs, so the primary action stays
+   on screen on both tabs without scrolling */
+@media (max-height: 900px) {
+  .charhero { height: 236px; }
+  .auth-body { padding-top: 12px; }
+  .auth-body .segmented { margin-top: 14px; }
+  .auth-body .field { margin-bottom: 10px; }
+}
+
 @media (min-width: 520px) {
-  .charhero { height: 372px; }
-  .char-badge { width: 116px; height: 116px; left: 20px; bottom: 18px; }
+  .charhero { height: 400px; }
+  .char-badge { width: 116px; height: 116px; left: 20px; bottom: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .float { animation: none; }
@@ -2863,12 +2894,8 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   z-index: 1;
 }
 
-/* the same on the sign-in stage */
+/* the sign-in stage never clips the figure */
 .charhero.cover-depth { overflow: visible; }
-/* The asset carries 22% of transparent height above the hair, so 122% of the
-   card still left the head fully inside it. At 134% the hair crosses the card's
-   top edge while the eyes and chin stay well inside the frame. */
-.charhero.cover-depth img.char { height: 134%; }
 
 /* ------------------------------------------------------------------ crop */
 /* Framing his own photo: the circle is the avatar, so what he sees here is
