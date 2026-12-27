@@ -1826,6 +1826,24 @@ function viewJoin() {
     `;
   }
 
+  // The link is fine and unused: the account holding it just has not confirmed
+  // its address yet. Saying "no such link" here would send somebody hunting for
+  // a copy of a link that is already open in front of them.
+  if (!join.valid && join.code === 'EMAIL_UNVERIFIED') {
+    const email = (state.user && state.user.email) || '';
+    return `
+      <main class="main"><div class="shell join-screen">
+        ${mark}
+        <div class="join-card">
+          <p class="eyebrow">${t('join.verify.title')}</p>
+          <p class="join-sub">${t('join.verify.body', { email })}</p>
+          <button class="btn btn-primary join-cta" data-action="send-verify">${t('join.verify.send')}</button>
+          <button class="btn btn-quiet" data-action="join-retry">${t('join.verify.retry')}</button>
+        </div>
+      </div></main>
+    `;
+  }
+
   if (!join.valid) {
     const reason = {
       INVITE_USED: t('join.dead.used'),
@@ -1861,6 +1879,27 @@ function viewJoin() {
       </div>
     </div></main>
   `;
+}
+
+/** One join, from either button: the first try and the try after confirming
+ *  the address behave the same, and an unconfirmed address keeps the card that
+ *  explains what to do instead of turning into a dead link. */
+async function completeJoin() {
+  const token = state.joinToken;
+  try {
+    const joined = await api(`/api/join/${encodeURIComponent(token)}`, { method: 'POST' });
+    sessionStorage.removeItem('zk.join');
+    state.join = null;
+    state.view = 'album';
+    await loadAlbums();
+    await loadAlbum(joined.album_id);
+    history.replaceState(null, '', `/#/albums/${joined.album_id}`);
+    toast(t('toast.albumReady'));
+  } catch (error) {
+    state.join = { valid: false, code: error.code || 'INVITE_NOT_FOUND' };
+    render();
+    if (error.code === 'EMAIL_UNVERIFIED') toast(error.message);
+  }
 }
 
 async function loadJoin(token) {
@@ -2211,22 +2250,10 @@ document.addEventListener('click', async (event) => {
       return;
     }
 
-    case 'join-accept': {
-      const token = state.joinToken;
-      try {
-        const joined = await api(`/api/join/${encodeURIComponent(token)}`, { method: 'POST' });
-        sessionStorage.removeItem('zk.join');
-        state.view = 'album';
-        await loadAlbums();
-        await loadAlbum(joined.album_id);
-        history.replaceState(null, '', `/#/albums/${joined.album_id}`);
-        toast(t('toast.albumReady'));
-      } catch (error) {
-        state.join = { valid: false, code: error.code || 'INVITE_NOT_FOUND' };
-        render();
-      }
+    case 'join-accept':
+    case 'join-retry':
+      await completeJoin();
       return;
-    }
 
     case 'join-auth':
       sessionStorage.setItem('zk.join', state.joinToken);
@@ -2297,11 +2324,14 @@ document.addEventListener('click', async (event) => {
     }
 
     case 'reset-cover': {
+      const albumId = state.album.album.id;
       try {
-        await api(`/api/albums/${state.album.album.id}/cover`, { method: 'DELETE' });
-        state.album.album.cover_url = null;
+        await api(`/api/albums/${albumId}/cover`, { method: 'DELETE' });
         state.sheet = null;
-        render();
+        // Ask the server what the album looks like now: automatic means the
+        // newest photo, which the server picks, so the cover is still there the
+        // moment the sheet closes instead of coming back on the next reload.
+        await loadAlbum(albumId);
         toast(t('cover.resetDone'));
       } catch (error) {
         toast(error.message);

@@ -2432,7 +2432,8 @@ html[dir='rtl'] .link-row { padding: 9px 12px 9px 10px; }
 .join-meta { margin: 12px 0 20px; color: var(--text-3); font-size: 13.5px; }
 .join-sub { margin: 10px 0 20px; color: var(--text-2); font-size: 14.5px; line-height: 1.7; }
 .join-cta { width: 100%; }
-.join-card .btn { text-decoration: none; }
+.join-card .btn { width: 100%; text-decoration: none; }
+.join-card .btn + .btn { margin-top: 10px; }
 
 /* ------------------------------------------------------- the character hero */
 
