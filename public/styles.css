@@ -2521,10 +2521,12 @@ html[data-theme='light'] .charhero {
   content: '';
   position: absolute;
   inset: auto 0 0 0;
-  height: 190px;
+  height: 170px;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 100%);
+  /* the light is the page's colour well before the figure's own edge, so his
+     last 40px dissolve into the page and not into a lavender haze */
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 72%);
 }
 .charhero img.char {
   position: absolute;
@@ -2543,10 +2545,10 @@ html[data-theme='light'] .charhero {
   opacity: 0;
   transition: opacity 0.14s ease;
   will-change: opacity;
-  /* only the last few pixels soften, so the crop at his waist does not end on a
-     hard line over the page; the body itself is never faded */
-  -webkit-mask-image: linear-gradient(180deg, #000 90%, rgba(0, 0, 0, 0) 99.5%);
-  mask-image: linear-gradient(180deg, #000 90%, rgba(0, 0, 0, 0) 99.5%);
+  /* the last 40px of him soften into the page, so the crop at his waist is not
+     a dead straight line; nothing above that is touched */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 40px), rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 40px), rgba(0, 0, 0, 0) 100%);
 }
 /* behind the figure, never on him */
 .char-badge {
