@@ -3341,3 +3341,28 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   /* the wordmark was the one thing in the bar that answered to nothing */
   .wordmark:hover { opacity: 0.82; }
 }
+
+/* A tile whose cover is still on its way used to be a bare cream rectangle with
+   a badge floating on it, which reads as broken. It now carries the album's
+   first letter on the same quiet ground as the no-cover placeholder, so the
+   wait looks deliberate. The letter is painted behind the cover (the tile is
+   already an isolated stacking context), so a cover that arrives covers it and
+   a cover that never arrives leaves it standing. */
+.card-media[data-initial]::before {
+  content: attr(data-initial);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(120% 80% at 80% 0%, rgba(255, 92, 122, 0.10), transparent 60%),
+    var(--surface-2);
+}

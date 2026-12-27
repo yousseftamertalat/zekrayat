@@ -315,6 +315,15 @@ function tileWord(n, many, one) {
   return t(many);
 }
 
+// Until a cover has painted, the tile shows the album's first letter on the same
+// quiet ground the no-cover placeholder uses, so a slow cover reads as loading
+// rather than as a broken tile. It is painted under the cover by the stylesheet,
+// so the cover covers it; if the cover never arrives, the letter stays.
+function coverInitial(name) {
+  const first = Array.from(String(name || '').trim())[0] || '';
+  return first && !/\s/.test(first) ? first : '';
+}
+
 function albumCard(album) {
   const meta = [
     countLabel(album.photo_count, 'photo'),
@@ -324,7 +333,7 @@ function albumCard(album) {
 
   return `
     <a class="card" href="#/albums/${album.id}">
-      <div class="card-media">
+      <div class="card-media"${album.cover_url && coverInitial(album.name) ? ` data-initial="${esc(coverInitial(album.name))}"` : ''}>
         ${album.cover_url
           ? `<img src="${esc(album.cover_url)}" alt="${esc(album.name)}" data-img />`
           : `<span class="placeholder">${icon('images', 'lg')}</span>`}
