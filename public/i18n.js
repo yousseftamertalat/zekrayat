@@ -212,6 +212,11 @@ const I18N = {
     'server.PASSWORD_WEAK': 'الباسورد لازم ١٢ حرف أو أكتر وميكونش سهل.',
 
     'action.logout': 'خروج',
+    'inviteApp.title': 'ادعي أصحابك على ذكرياتنا',
+    'inviteApp.sub': 'ابعتلهم لينك التطبيق، ويعملوا حساب في ثانية.',
+    'inviteApp.cta': 'ابعت اللينك',
+    'inviteApp.copied': 'اتنسخ اللينك',
+    'inviteApp.shareText': 'تعالى نشارك صورنا على ذكرياتنا',
     'install.title': 'ثبّت التطبيق',
     'install.body': 'أيقونة على الشاشة الرئيسية، ويفتح لوحده من غير المتصفح.',
     'settings.title': 'المظهر واللغة',
@@ -482,6 +487,11 @@ const I18N = {
     'server.PASSWORD_WEAK': 'A password needs 12 characters or more and should not be an easy one.',
 
     'action.logout': 'Sign out',
+    'inviteApp.title': 'Bring your friends to Zekrayat',
+    'inviteApp.sub': 'Send them the app link, they can make an account in a second.',
+    'inviteApp.cta': 'Send the link',
+    'inviteApp.copied': 'Link copied',
+    'inviteApp.shareText': 'Come share our photos on Zekrayat',
     'install.title': 'Install the app',
     'install.body': 'An icon on your home screen, opening on its own without the browser.',
     'settings.title': 'Look and language',

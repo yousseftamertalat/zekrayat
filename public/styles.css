@@ -1290,6 +1290,16 @@ html[lang='ar'] .link-url { text-align: right; }
 .account-row.warn .row-mark { background: rgba(255, 176, 84, 0.18); color: #ffb054; }
 
 .block-btn { width: 100%; margin-top: 10px; }
+/* The app invite at the foot of the account body: the same block as the rows
+   above it, and the button itself carries the result of the tap. */
+.app-invite .row-mark { color: var(--accent); }
+.app-invite .block-btn { min-height: 44px; }
+.app-invite .block-btn.is-copied {
+  border-color: rgba(72, 199, 142, 0.45);
+  background: rgba(72, 199, 142, 0.12);
+  color: #2f9e6f;
+}
+[data-theme="dark"] .app-invite .block-btn.is-copied { color: #63d6a3; }
 
 .session-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .session-row {

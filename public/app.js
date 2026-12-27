@@ -112,6 +112,9 @@ function timeAgo(iso) {
 
 const fullDate = (iso) => dateTimeFmt.format(new Date(iso));
 
+// The address people are sent to. The app, not this deployment.
+const APP_URL = 'https://zekrayat-seven.vercel.app';
+
 const ICONS = {
   camera: '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.15a1 1 0 0 0 .83-.45l.72-1.07A1 1 0 0 1 9.03 4h5.94a1 1 0 0 1 .83.48l.72 1.07A1 1 0 0 0 17.35 6h1.15A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-9Z"/><circle cx="12" cy="13" r="3.6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -660,6 +663,7 @@ function accountBody() {
     ${passwordBlock()}
     ${sessionsBlock()}
     ${settingsBlock()}
+    ${inviteAppBlock()}
     <div class="sheet-actions">
       <button class="btn btn-outline" data-action="logout">${icon('logout', 'sm')} ${t('action.logout')}</button>
     </div>
@@ -796,6 +800,26 @@ function installRow() {
         <span>${t('install.body')}</span>
       </span>
     </button>
+  `;
+}
+
+/** The app itself, not an album. One line and one button, at the bottom of the
+ *  account body, so bringing somebody to ذكرياتنا does not need a link from
+ *  anywhere else. */
+function inviteAppBlock() {
+  return `
+    <div class="account-block app-invite">
+      <div class="account-row">
+        <span class="row-mark">${icon('globe', 'sm')}</span>
+        <span class="row-copy">
+          <strong>${t('inviteApp.title')}</strong>
+          <span>${t('inviteApp.sub')}</span>
+        </span>
+      </div>
+      <button class="btn btn-outline sm block-btn" id="invite-app-btn" data-action="share-app">
+        ${icon('share', 'sm')} <span>${t('inviteApp.cta')}</span>
+      </button>
+    </div>
   `;
 }
 
@@ -2282,6 +2306,48 @@ document.addEventListener('click', async (event) => {
       setLang(target.dataset.value);
       render();
       return;
+
+    case 'share-app': {
+      // The phone's own share sheet when the browser has one, and the link on the
+      // clipboard when it does not. Either way the button says what happened, so
+      // nobody is left guessing whether the link went anywhere.
+      const url = APP_URL;
+      const label = t('inviteApp.cta');
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: t('app.name'), text: t('inviteApp.shareText'), url });
+          return;
+        } catch (error) {
+          if (error && error.name === 'AbortError') return; // they closed the share sheet
+        }
+      }
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } catch {
+        const box = document.createElement('textarea');
+        box.value = url;
+        box.setAttribute('readonly', '');
+        box.style.position = 'fixed';
+        box.style.opacity = '0';
+        document.body.appendChild(box);
+        box.select();
+        try { copied = document.execCommand('copy'); } catch { copied = false; }
+        box.remove();
+      }
+      const btn = document.getElementById('invite-app-btn');
+      if (btn) {
+        btn.classList.toggle('is-copied', copied);
+        btn.innerHTML = `${icon(copied ? 'check' : 'share', 'sm')} <span>${copied ? t('inviteApp.copied') : label}</span>`;
+        clearTimeout(btn._reset);
+        btn._reset = setTimeout(() => {
+          btn.classList.remove('is-copied');
+          btn.innerHTML = `${icon('share', 'sm')} <span>${label}</span>`;
+        }, 2600);
+      }
+      return;
+    }
 
     case 'install': {
       if (!deferredPrompt) return;
