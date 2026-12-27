@@ -2615,6 +2615,49 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   50% { transform: translateY(-7px); }
 }
 .float { animation: charFloat 6s ease-in-out infinite; }
+/* Tablets in portrait: one comfortable column, wider than a phone's, with the
+   stage given room rather than the phone's 236px. */
+@media (min-width: 640px) and (max-width: 899px) {
+  .auth-card { max-width: 620px; }
+  .charhero { height: 320px; }
+}
+
+/* Laptop and desktop: the form and the figure sit side by side, the figure in
+   its own panel with a ceiling on it, so he never becomes a billboard and the
+   form never floats in the middle of an empty field. */
+@media (min-width: 900px) {
+  .auth { display: grid; place-items: center; padding: 32px 24px; }
+  .auth-card {
+    display: grid;
+    grid-template-columns: 420px 400px;
+    gap: 64px;
+    align-items: center;
+    max-width: 940px;
+  }
+  .charhero {
+    margin: 0;
+    height: min(560px, 74vh);
+    border-radius: 34px;
+    overflow: hidden;
+  }
+  /* inside its own panel the stage has a real bottom edge, so the page-colour
+     fade and the 40px vignette are not wanted */
+  .charhero::after { display: none; }
+  .charhero img.char {
+    height: 116%;
+    bottom: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .auth-body { padding: 0; }
+  .charhero .top { padding-top: 14px; }
+}
+
+@media (min-width: 1500px) {
+  .auth-card { grid-template-columns: 520px 420px; gap: 88px; max-width: 1060px; }
+  .charhero { height: min(640px, 78vh); }
+}
+
 /* a 393x852 phone is the shortest screen this has to fit: the stage gives back
    the height the sign-up tab's extra field needs, so the primary action stays
    on screen on both tabs without scrolling */
