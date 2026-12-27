@@ -265,7 +265,7 @@ function viewAuth() {
               <label for="password">${t('auth.password')}</label>
               <input id="password" name="password" type="password"
                 autocomplete="${signup ? 'new-password' : 'current-password'}"
-                placeholder="${signup ? t('auth.passwordHint') : '••••••••'}" dir="ltr" />
+                placeholder="${signup ? t('auth.passwordHint') : t('auth.passwordPh')}" />
             </div>
             <div class="form-error" id="auth-error"></div>
             <button class="btn btn-primary auth-submit" type="submit">
@@ -709,15 +709,15 @@ function passwordBlock() {
       <h3>${t('pw.title')}</h3>
       <div class="field">
         <label for="pw-current">${t('pw.current')}</label>
-        <input id="pw-current" name="current" type="password" autocomplete="current-password" dir="ltr" placeholder="••••••••" />
+        <input id="pw-current" name="current" type="password" autocomplete="current-password" placeholder="${t('pw.currentHint')}" />
       </div>
       <div class="field">
         <label for="pw-next">${t('pw.next')}</label>
-        <input id="pw-next" name="next" type="password" autocomplete="new-password" dir="ltr" placeholder="${t('pw.hint')}" />
+        <input id="pw-next" name="next" type="password" autocomplete="new-password" placeholder="${t('pw.hint')}" />
       </div>
       <div class="field">
         <label for="pw-confirm">${t('pw.confirm')}</label>
-        <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" dir="ltr" placeholder="••••••••" />
+        <input id="pw-confirm" name="confirm" type="password" autocomplete="new-password" placeholder="${t('pw.confirmHint')}" />
       </div>
       <div class="form-error" id="password-error"></div>
       <button class="btn btn-outline sm block-btn" type="submit">${t('pw.save')}</button>
@@ -1289,7 +1289,7 @@ function memberCard() {
   const gold = tier === 'gold';
   return `
     <div class="scrim member-scrim" data-action="close-member"></div>
-    <section class="member-card" role="dialog" aria-modal="true" aria-label="${esc(person.name || '')}">
+    <section class="sheet member-card" role="dialog" aria-modal="true" aria-label="${esc(person.name || '')}">
       <div class="member-card-head">
         ${avatarHtml(person, 'lg')}
         <div class="member-card-name">${esc(person.name || '')}</div>

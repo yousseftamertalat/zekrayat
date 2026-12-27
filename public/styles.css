@@ -789,6 +789,10 @@ img { display: block; max-width: 100%; }
     background var(--dur-1) var(--ease);
 }
 .field input::placeholder, .field textarea::placeholder { color: var(--text-3); }
+/* A field holding Latin (an email address) keeps dir=ltr for the value itself,
+   but in the Arabic form it still has to sit on the same right edge as its
+   label: a left-aligned box is the only thing on the page that reads backwards. */
+html[lang='ar'] .field input[dir='ltr'], html[lang='ar'] .field textarea[dir='ltr'] { text-align: right; }
 .field input:focus, .field textarea:focus {
   border-color: rgba(255, 92, 122, 0.55);
   box-shadow: 0 0 0 4px var(--accent-soft);
@@ -2879,13 +2883,13 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 /* One person, small and quiet: the same material as the sheets, nothing loud. */
 .member-scrim { z-index: 72; }
 .member-card {
+  /* it carries .sheet for the box, so the action button lands on the same
+     gutter as every other sheet instead of 47px inside a 340px island */
   position: fixed;
   inset: auto 0 0 0;
   z-index: 73;
   margin: 0 auto;
-  max-width: 340px;
-  padding: 22px 20px calc(18px + env(safe-area-inset-bottom));
-  border-radius: 22px 22px 0 0;
+  padding: 22px var(--gutter) calc(18px + env(safe-area-inset-bottom));
   /* the same glass as the sheets, so the card belongs to the same family */
   background: var(--glass-bg-strong);
   backdrop-filter: blur(30px) saturate(var(--glass-sat));
