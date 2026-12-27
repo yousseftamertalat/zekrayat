@@ -19,6 +19,7 @@ const state = {
   sheet: null, // { type: 'new-album' | 'invite' | 'upload' | 'account' | 'confirm', ... }
   drawer: false, // the account panel that comes in from the avatar's edge
   lightbox: null, // { index }
+  crop: null, // { src, w, h, zoom, x, y } the photo being framed before it is saved
   files: [],
   busy: false,
   emailVerified: false,
@@ -1254,6 +1255,195 @@ function endDrawerDrag(event) {
 document.addEventListener('pointerup', endDrawerDrag, { passive: true });
 document.addEventListener('pointercancel', endDrawerDrag, { passive: true });
 
+/* ------------------------------------------------------------------ crop */
+
+/** He frames his own photo: the circle is exactly what the avatar will show,
+ *  so nothing is cropped behind his back and no face is centred for him. */
+function cropSheet() {
+  const c = state.crop;
+  return `
+    <div class="scrim crop-scrim" data-action="crop-cancel"></div>
+    <div class="crop-panel" role="dialog" aria-modal="true" aria-label="${t('crop.title')}">
+      <div class="crop-head">
+        <h2 class="crop-title">${t('crop.title')}</h2>
+        <p class="crop-hint">${t('crop.hint')}</p>
+      </div>
+      <div class="crop-stage" id="crop-stage">
+        <img class="crop-img" id="crop-img" src="${esc(c.src)}" alt="" draggable="false" />
+        <div class="crop-ring" aria-hidden="true"></div>
+      </div>
+      <label class="crop-zoom">
+        <span class="crop-zoom-label">${t('crop.zoom')}</span>
+        <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="${c.zoom}" aria-label="${t('crop.zoom')}" />
+      </label>
+      <div class="crop-actions">
+        <button class="btn btn-ghost" data-action="crop-cancel">${t('crop.cancel')}</button>
+        <button class="btn btn-primary" data-action="crop-use">${t('crop.use')}</button>
+      </div>
+    </div>
+  `;
+}
+
+/** Cover the stage, then let him move and scale inside it. The offsets are
+ *  clamped so the circle can never look past an edge of the photo. */
+function cropClamp() {
+  const c = state.crop;
+  const stage = document.getElementById('crop-stage');
+  if (!c || !stage) return;
+  const S = stage.clientWidth;
+  const k = (S / Math.min(c.w, c.h)) * c.zoom; // covers the circle in both axes
+  const slackX = Math.max(0, (c.w * k - S) / 2);
+  const slackY = Math.max(0, (c.h * k - S) / 2);
+  c.x = Math.min(slackX, Math.max(-slackX, c.x));
+  c.y = Math.min(slackY, Math.max(-slackY, c.y));
+  c.k = k;
+  c.S = S;
+}
+
+function paintCrop() {
+  const c = state.crop;
+  const img = document.getElementById('crop-img');
+  if (!c || !img) return;
+  cropClamp();
+  const k = c.k || 1;
+  img.style.width = `${c.w * k}px`;
+  img.style.height = `${c.h * k}px`;
+  img.style.transform = `translate(-50%, -50%) translate(${c.x}px, ${c.y}px)`;
+  const slider = document.getElementById('crop-zoom');
+  if (slider && Math.abs(Number(slider.value) - c.zoom) > 0.001) slider.value = c.zoom;
+}
+
+function bindCrop() {
+  const stage = document.getElementById('crop-stage');
+  const slider = document.getElementById('crop-zoom');
+  if (!stage) return;
+  const c = state.crop;
+  const points = new Map();
+  let start = null;
+
+  const mid = () => {
+    const [a, b] = [...points.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
+  const span = () => {
+    const [a, b] = [...points.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+
+  const rebase = () => {
+    const first = [...points.values()][0];
+    start = {
+      x: c.x, y: c.y, zoom: c.zoom,
+      ox: first ? first.x : 0, oy: first ? first.y : 0,
+      mx: points.size > 1 ? mid().x : 0, my: points.size > 1 ? mid().y : 0,
+      span: points.size > 1 ? span() : 0,
+    };
+  };
+
+  stage.addEventListener('pointerdown', (event) => {
+    try { stage.setPointerCapture(event.pointerId); } catch { /* synthetic pointer */ }
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    rebase();
+  });
+
+  stage.addEventListener('pointermove', (event) => {
+    if (!points.has(event.pointerId)) return;
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!start) return;
+
+    if (points.size > 1) {
+      // two fingers: the distance between them is the zoom, their midpoint is
+      // the pan, so the photo stays put under the gesture
+      const d = span();
+      if (start.span > 0 && d > 0) c.zoom = Math.min(4, Math.max(1, start.zoom * (d / start.span)));
+      const m = mid();
+      c.x = start.x + (m.x - start.mx);
+      c.y = start.y + (m.y - start.my);
+    } else {
+      const p = points.get(event.pointerId);
+      c.x = start.x + (p.x - start.ox);
+      c.y = start.y + (p.y - start.oy);
+    }
+    paintCrop();
+  });
+
+  const lift = (event) => {
+    points.delete(event.pointerId);
+    if (points.size === 0) start = null;
+    else rebase(); // one finger left: it takes over from where the pinch ended
+  };
+  stage.addEventListener('pointerup', lift);
+  stage.addEventListener('pointercancel', lift);
+
+  stage.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    c.zoom = Math.min(4, Math.max(1, c.zoom * (event.deltaY < 0 ? 1.08 : 0.926)));
+    paintCrop();
+  }, { passive: false });
+
+  slider?.addEventListener('input', () => {
+    c.zoom = Number(slider.value);
+    paintCrop();
+  });
+
+  const img = document.getElementById('crop-img');
+  if (img.complete && img.naturalWidth) paintCrop();
+  else img.addEventListener('load', () => paintCrop(), { once: true });
+}
+
+function openCrop(file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    state.crop = { src: url, w: img.naturalWidth, h: img.naturalHeight, zoom: 1, x: 0, y: 0 };
+    renderOverlay();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    toast(t('account.photoFailed') || 'Could not read that image.');
+  };
+  img.src = url;
+}
+
+function closeCrop() {
+  if (state.crop?.src) URL.revokeObjectURL(state.crop.src);
+  state.crop = null;
+  renderOverlay();
+}
+
+/** The circle he approved, at avatar size: 512 square, the same framing. */
+async function saveCrop() {
+  const c = state.crop;
+  if (!c) return;
+  const img = document.getElementById('crop-img');
+  const k = c.k || 1;
+  const S = c.S || 1;
+  const sx = c.w / 2 - (S / 2 + c.x) / k;
+  const sy = c.h / 2 - (S / 2 + c.y) / k;
+  const side = S / k;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, 512, 512);
+  const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.92));
+  if (!blob) return toast(t('account.photoFailed') || 'Could not save that photo.');
+
+  const form = new FormData();
+  form.append('avatar', blob, 'avatar.jpg');
+  try {
+    const result = await api('/api/me/avatar', { method: 'POST', body: form });
+    state.user = { ...state.user, avatar_url: result.avatar_url };
+    closeCrop();
+    render();
+    toast(t('crop.saved'));
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
 function renderOverlay() {
   if (!overlay) {
     overlay = document.createElement('div');
@@ -1264,6 +1454,7 @@ function renderOverlay() {
   const parts = [];
   if (state.lightbox) parts.push(lightbox());
   if (state.drawer) parts.push(drawerAccount());
+  if (state.crop) parts.push(cropSheet());
   if (state.sheet) {
     parts.push({
       'new-album': sheetNewAlbum,
@@ -1289,10 +1480,11 @@ function renderOverlay() {
     sheet.appendChild(body);
   });
 
-  const open = Boolean(state.lightbox || state.sheet || state.drawer);
+  const open = Boolean(state.lightbox || state.sheet || state.drawer || state.crop);
   document.body.style.overflow = open ? 'hidden' : '';
 
   hydrateImages(overlay);
+  if (state.crop) bindCrop();
   if (state.sheet && state.sheet.type !== 'confirm') {
     // a field takes focus; a sheet with nothing to type into keeps focus where it
     // was, so opening one does not put a ring on the close button
@@ -1704,6 +1896,14 @@ document.addEventListener('click', async (event) => {
       renderOverlay();
       return;
 
+    case 'crop-cancel':
+      closeCrop();
+      return;
+
+    case 'crop-use':
+      await saveCrop();
+      return;
+
     case 'invites':
       state.sheet = { type: 'invites' };
       renderOverlay();
@@ -2093,17 +2293,9 @@ document.addEventListener('change', async (event) => {
   }
   if (event.target.id === 'avatar-input') {
     const file = event.target.files && event.target.files[0];
+    event.target.value = '';
     if (!file) return;
-    const form = new FormData();
-    form.append('avatar', file);
-    try {
-      const result = await api('/api/me/avatar', { method: 'POST', body: form });
-      state.user = { ...state.user, avatar_url: result.avatar_url };
-      render();
-      toast(t('account.photoSaved'));
-    } catch (error) {
-      toast(error.message);
-    }
+    openCrop(file);
     return;
   }
 

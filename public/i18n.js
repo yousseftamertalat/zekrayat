@@ -35,6 +35,12 @@ const I18N = {
     'ios.step2': 'اختار «إضافة إلى الشاشة الرئيسية» من القائمة.',
     'ios.done': 'تمام',
     'account.changePhoto': 'غيّر صورة حسابك',
+    'crop.title': 'ظبّط صورتك',
+    'crop.hint': 'اسحب الصورة وقرّبها بالصوابع لحد ما تطلع زي ما تحب.',
+    'crop.zoom': 'التقريب',
+    'crop.use': 'استخدم الصورة',
+    'crop.cancel': 'سيبها زي ما هي',
+    'crop.saved': 'صورة حسابك اتغيّرت.',
     'account.photoSaved': 'صورة الحساب اتغيرت',
 
     /* auth */
@@ -274,6 +280,12 @@ const I18N = {
     'ios.step2': 'Choose "Add to Home Screen" from the list.',
     'ios.done': 'Got it',
     'account.changePhoto': 'Change your photo',
+    'crop.title': 'Frame your photo',
+    'crop.hint': 'Drag the photo and pinch to zoom until the circle holds the part you want.',
+    'crop.zoom': 'Zoom',
+    'crop.use': 'Use this photo',
+    'crop.cancel': 'Keep the old one',
+    'crop.saved': 'Your photo changed.',
     'account.photoSaved': 'Profile photo updated',
 
     /* auth */
