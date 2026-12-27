@@ -142,6 +142,9 @@ img { display: block; max-width: 100%; }
 }
 .appbar .spacer { flex: 1; }
 .appbar-actions { display: flex; align-items: center; gap: 10px; }
+/* The photo in the bar is a drag origin for the drawer: sideways is ours,
+   up and down still scrolls the page under it. */
+.appbar-actions [data-action="account"] { touch-action: pan-y; }
 
 /* ------------------------------------------------------------------ buttons */
 

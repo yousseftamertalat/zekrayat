@@ -1136,6 +1136,10 @@ function closeOverlay(done) {
    the language: left in Arabic, right in English. */
 const DRAWER_EDGE = 28;
 let drawerDrag = null;
+// When a drag that started on the photo in the bar is what opened the drawer.
+// The click that follows such a drag belongs to the gesture, not to the person
+// asking for the account sheet, so it is dropped (see the click guard below).
+let photoDragAt = 0;
 
 function drawerOpensLeft() {
   return getComputedStyle(document.documentElement).direction === 'rtl';
@@ -1204,6 +1208,11 @@ document.addEventListener('pointerdown', (event) => {
     ? event.clientX <= DRAWER_EDGE
     : event.clientX >= window.innerWidth - DRAWER_EDGE;
 
+  // The photo in the bar is the other way in. It is a drag origin anywhere on
+  // it, not only where it happens to overlap the edge strip, and a tap that
+  // does not travel stays a tap on the photo.
+  const onPhoto = Boolean(event.target.closest && event.target.closest('[data-action="account"]'));
+
   if (state.drawer) {
     const panel = drawerPanel();
     if (panel && panel.contains(event.target)) {
@@ -1211,8 +1220,8 @@ document.addEventListener('pointerdown', (event) => {
     }
     return;
   }
-  if (!fromEdge) return;
-  drawerDrag = { mode: 'open', x: event.clientX, y: event.clientY, active: false, at: performance.now() };
+  if (!fromEdge && !onPhoto) return;
+  drawerDrag = { mode: 'open', fromPhoto: onPhoto, x: event.clientX, y: event.clientY, active: false, at: performance.now() };
 }, { passive: true });
 
 document.addEventListener('pointermove', (event) => {
@@ -1228,6 +1237,7 @@ document.addEventListener('pointermove', (event) => {
     drawerDrag.active = true;
     if (drawerDrag.mode === 'open') {
       openDrawer();
+      if (drawerDrag.fromPhoto) photoDragAt = performance.now();
       const panel = drawerPanel();
       if (panel) { panel.classList.add('is-dragging'); panel.classList.remove('is-open'); }
     } else {
@@ -1265,6 +1275,17 @@ function endDrawerDrag(event) {
 }
 document.addEventListener('pointerup', endDrawerDrag, { passive: true });
 document.addEventListener('pointercancel', endDrawerDrag, { passive: true });
+
+// A drag that began on the photo ends with the finger over the scrim, and the
+// click the browser sends next would land on that scrim and shut the drawer the
+// same gesture just opened. It is caught in the capture phase so nothing acts
+// on it, and a tap, which never activates a drag, is untouched.
+document.addEventListener('click', (event) => {
+  if (!photoDragAt || performance.now() - photoDragAt > 600) return;
+  photoDragAt = 0;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 
 
 /* ------------------------------------------------------------ member card */
