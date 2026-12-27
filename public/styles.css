@@ -300,11 +300,14 @@ img { display: block; max-width: 100%; }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  /* a deep slate disc in light, the way the bronze disc carries gold: a pale
-     periwinkle merged into the pale ring and the white stone had no ground */
-  background: linear-gradient(160deg, #567fa8 0%, #2b4560 100%);
+  /* A slate disc in light, the way the bronze disc carries gold, lifted one
+     shade above the band so the two are not one blue shape at 1x, with a wider
+     white rim as the second separator: the disc overlaps the ring at the
+     avatar's corner, and without the rim the stone reads as sitting in the
+     ring rather than on a disc. */
+  background: linear-gradient(160deg, #6f96bd 0%, #38566f 100%);
   box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.92),
+    0 0 0 1.5px rgba(255, 255, 255, 0.95),
     0 1px 3px rgba(16, 38, 62, 0.38);
   pointer-events: none;
   z-index: 2;
