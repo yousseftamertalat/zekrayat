@@ -622,18 +622,17 @@ img { display: block; max-width: 100%; }
 @media (min-width: 1000px) {
   .album-head.has-cover {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 34px;
-    /* the facts sit centred against the cover rather than at its top edge with
-       a column of nothing underneath */
+    /* the cover keeps the larger share but stops being a strip, and the facts
+       are pulled in beside it so the header reads as one block instead of two
+       columns that happen to sit next to each other */
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 30px;
     align-items: center;
   }
-  /* sharing the row with the facts, the cover can take the width without
-     turning into a panoramic strip: its height grows with it */
   .album-head.has-cover .album-cover {
     max-width: none;
-    height: min(52vh, 480px);
-    margin: 6px 0 0;
+    height: min(54vh, 500px);
+    margin: 0;
   }
   .album-head.has-cover .album-hero { display: block; }
   .album-head.has-cover .album-hero .desc { max-width: none; }
@@ -2338,13 +2337,17 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
   padding: 22px 0 calc(120px + env(safe-area-inset-bottom));
 }
 @media (min-width: 640px) {
-  /* tablets and up add columns as the width allows, with a floor on the tile so
-     a three-up grid never squeezes a title into three words a line */
+  /* tablets and up add a column as the width allows. The tile grows with the
+     screen, but the row does not inflate itself to fill: three albums are three
+     tiles at their own size, sitting at the start edge, not three billboards. */
   .feed {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 28px 22px;
     padding-bottom: 40px;
   }
+}
+@media (min-width: 1280px) {
+  .feed { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* One album is a hero, not a lonely card in a half-empty grid. This has to sit
