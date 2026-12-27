@@ -35,9 +35,14 @@ const esc = (value) =>
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[ch]));
 
-/** Which premium frame a premium account wears. One flag marks the account;
- *  this only picks the cut of the stone, and it is a two-value choice. */
-const FRAME = localStorage.getItem('zk.frame') === 'diamond' ? 'diamond' : 'gold';
+/** The mark a premium account carries: a brilliant cut, cool and bright, the
+ *  same stone as the frame he picked, drawn small enough to sit in a corner. */
+const GEM = `
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path class="gem-body" d="M7 3.4h10l4.2 6.1L12 21 2.8 9.5z" />
+    <path class="gem-table" d="M7 3.4h10l2.1 3.1H4.9z" />
+    <path class="gem-lines" d="M4.9 6.5h14.2M7 3.4l5 3.1 5-3.1M12 6.5V21" />
+  </svg>`;
 
 const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperCase();
 
@@ -49,14 +54,16 @@ function avatarHtml(person, cls = '') {
   // A premium account's photo wears a diamond bezel. The flag comes from the
   // account row, so the frame follows the person everywhere, not one screen.
   const premium = Boolean(person && (person.premium === true || Number(person.premium) === 1));
-  const frame = premium ? (FRAME === 'diamond' ? ' premium diamond' : ' premium') : '';
-  const classes = `avatar${cls ? ' ' + cls : ''}${frame}`;
+  const classes = `avatar${cls ? ' ' + cls : ''}${premium ? ' premium' : ''}`;
+  // A premium account carries a small cut diamond in the corner of its photo,
+  // set beside the picture rather than drawn around it.
+  const badge = premium ? `<span class="avatar-badge" aria-hidden="true">${GEM}</span>` : '';
   // One wrapper owns the shape, the frame and the size; the photo or the
   // initial sits inside it. That way a frame can be drawn around either.
   const inner = url
     ? `<img class="avatar-img" src="${esc(url)}" alt="${esc(name)}" />`
     : `<span class="avatar-initial">${esc(initial(name))}</span>`;
-  return `<span class="${classes}"${url ? '' : ` style="${avatarStyle(name)}"`}>${inner}</span>`;
+  return `<span class="${classes}"${url ? '' : ` style="${avatarStyle(name)}"`}>${inner}${badge}</span>`;
 }
 
 function avatarStyle(name) {

@@ -47,12 +47,12 @@
   --t-small: 13px;
   --t-micro: 11.5px;
 
-  --gutter: 18px;
-  --appbar-h: 58px;
+  --gutter: 20px;
+  --appbar-h: 62px;
 }
 
 @media (min-width: 720px) {
-  :root { --t-display: 36px; --t-title: 24px; --gutter: 28px; --appbar-h: 66px; }
+  :root { --t-display: 36px; --t-title: 24px; --gutter: 30px; --appbar-h: 70px; }
   .album-top { margin-bottom: 10px; }
   .album-top .album-title { font-size: 30px; }
   .album-hero .desc { font-size: 15px; }
@@ -117,7 +117,7 @@ img { display: block; max-width: 100%; }
   height: var(--appbar-h);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   padding: 0 var(--gutter);
   background: rgba(8, 8, 10, 0.72);
   backdrop-filter: saturate(160%) blur(18px);
@@ -141,7 +141,7 @@ img { display: block; max-width: 100%; }
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 .appbar .spacer { flex: 1; }
-.appbar-actions { display: flex; align-items: center; gap: 6px; }
+.appbar-actions { display: flex; align-items: center; gap: 10px; }
 
 /* ------------------------------------------------------------------ buttons */
 
@@ -212,104 +212,42 @@ img { display: block; max-width: 100%; }
 .avatar.sm { width: 22px; height: 22px; font-size: 10.5px; }
 .avatar.outline { background: transparent; color: var(--text-3); }
 
-/* --- the premium frame ----------------------------------------------------
-   A cut bezel around the photo: warm metal lit from above, four fine facet
-   cuts at the diagonals, one bright edge inside and one hairline of shadow
-   outside. It is drawn from the account's premium flag, so it follows the
-   person wherever their photo appears. The rim is measured in em, so it keeps
-   its proportion from 22px in a member row to 58px in the account sheet. */
-.avatar.premium {
-  --bezel: 0.18em;
-  position: relative;
-  box-shadow: 0 0 0 0.5px rgba(255, 250, 235, 0.5), 0 1px 2px rgba(20, 14, 4, 0.22);
-}
+/* --- the premium mark -----------------------------------------------------
+   A small brilliant cut in the photo's top right corner, beside the picture
+   rather than drawn around it. Cool and bright: icy white over pale blue, a
+   crisp white edge, a faint cool glow. It is sized per avatar, so it stays
+   legible on a 30px row avatar without swallowing the photo. */
+.avatar.premium { position: relative; overflow: visible; }
 
-.avatar.premium::after {
-  content: '';
+.avatar-badge {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
   pointer-events: none;
-  background: conic-gradient(from 0deg,
-    #fffdf6 0deg, #f3dcae 30deg, #d3a44f 60deg, #a9762c 95deg,
-    #7f5518 130deg, #6b4712 165deg, #7f5518 200deg, #b07c2c 235deg,
-    #e9c67e 270deg, #fff0cd 305deg, #fffdf6 340deg, #fffdf6 360deg);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.5);
-  mask: radial-gradient(closest-side, #0000 calc(100% - var(--bezel)), #000 0);
-  -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - var(--bezel)), #000 0);
+  z-index: 2;
 }
 
-/* Four hairline cuts where a jeweller would have set the stone. */
-.avatar.premium::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: conic-gradient(from 0deg,
-    #0000 0deg, #0000 43deg, rgba(255, 249, 232, 0.9) 45deg, #0000 47deg,
-    #0000 133deg, rgba(255, 249, 232, 0.75) 135deg, #0000 137deg,
-    #0000 223deg, rgba(255, 249, 232, 0.75) 225deg, #0000 227deg,
-    #0000 313deg, rgba(255, 249, 232, 0.9) 315deg, #0000 317deg, #0000 360deg);
-  mask: radial-gradient(closest-side, #0000 calc(100% - var(--bezel)), #000 0);
-  -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - var(--bezel)), #000 0);
-}
+.avatar-badge svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px rgba(150, 196, 240, 0.5)); }
+.avatar-badge .gem-body { fill: #d3e7fa; stroke: #ffffff; stroke-width: 1.2; stroke-linejoin: round; }
+.avatar-badge .gem-table { fill: #ffffff; opacity: 0.9; }
+.avatar-badge .gem-lines { fill: none; stroke: rgba(255, 255, 255, 0.8); stroke-width: 0.9; stroke-linejoin: round; }
 
-/* --- the diamond cut -----------------------------------------------------
-   Cool and bright rather than warm: icy white and pale blue, facet cuts at the
-   diagonals that catch the light, a crisp white edge and a faint cool glow.
-   The gold cut stays as it is; a premium account wears one or the other. */
-.avatar.premium.diamond {
-  box-shadow:
-    0 0 0 0.5px rgba(255, 255, 255, 0.95),
-    0 0 7px rgba(150, 196, 240, 0.35),
-    0 1px 2px rgba(20, 30, 50, 0.18);
-}
+.avatar.sm .avatar-badge { width: 10px; height: 10px; top: -2px; right: -2px; }
+.avatar.lg .avatar-badge,
+.account-head .avatar .avatar-badge,
+.drawer-head .avatar .avatar-badge { width: 18px; height: 18px; top: -4px; right: -4px; }
 
-.avatar.premium.diamond::after {
-  background: conic-gradient(from 0deg,
-    #ffffff 0deg, #e6f3ff 26deg, #b7d3ea 52deg, #7e9ab6 90deg,
-    #a8c4dc 118deg, #ffffff 135deg, #e2f0fd 152deg, #93aec6 180deg,
-    #7a95b0 208deg, #cfe5f7 225deg, #ffffff 240deg, #e8f4ff 262deg,
-    #8aa5bf 300deg, #bcd6ea 330deg, #ffffff 360deg);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.95);
-}
-
-.avatar.premium.diamond::before {
-  background: conic-gradient(from 0deg,
-    #0000 0deg, #0000 40deg, #ffffff 45deg, #0000 50deg,
-    #0000 130deg, #ffffff 135deg, #0000 140deg,
-    #0000 220deg, #ffffff 225deg, #0000 230deg,
-    #0000 310deg, #ffffff 315deg, #0000 320deg, #0000 360deg);
-}
-
-[data-theme="light"] .avatar.premium.diamond {
-  box-shadow:
-    0 0 0 0.5px #ffffff,
-    0 0 0 1px rgba(122, 152, 186, 0.34),
-    0 1px 2px rgba(40, 60, 90, 0.16);
-}
-
-[data-theme="light"] .avatar.premium.diamond::after {
-  background: conic-gradient(from 0deg,
-    #ffffff 0deg, #c8e0f4 26deg, #86a7c6 52deg, #4d6c8a 90deg,
-    #7899b8 118deg, #ffffff 135deg, #c2dcf0 152deg, #5d7e9d 180deg,
-    #47657f 208deg, #a6c6e0 225deg, #ffffff 240deg, #cfe4f4 262deg,
-    #587a97 300deg, #8fb0cb 330deg, #ffffff 360deg);
-}
-
-/* On a white card the same metal needs a deeper edge or it dissolves. */
-[data-theme="light"] .avatar.premium {
-  box-shadow: 0 0 0 0.5px rgba(255, 252, 240, 0.9), 0 1px 2px rgba(60, 40, 10, 0.2);
-}
-
-[data-theme="light"] .avatar.premium::after {
-  background: conic-gradient(from 0deg,
-    #fffaf0 0deg, #e8c98a 30deg, #c08d3a 60deg, #8f6120 95deg,
-    #6b4712 130deg, #573a0e 165deg, #6b4712 200deg, #a06f26 235deg, #d9ab55 270deg,
-    #f7e6bc 305deg, #fffaf0 340deg, #fffaf0 360deg);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.75);
-}
+/* On the white card the pale blue needs a deeper body, or the stone goes grey. */
+[data-theme="light"] .avatar-badge .gem-body { fill: #a9c9e6; }
+[data-theme="light"] .avatar-badge .gem-lines { stroke: rgba(255, 255, 255, 0.9); }
+[data-theme="light"] .avatar-badge svg { filter: drop-shadow(0 0 1.5px rgba(120, 160, 205, 0.45)); }
 
 /* ------------------------------------------------------------------ layout */
 
@@ -1084,8 +1022,8 @@ body.offline #app { padding-top: 34px; }
 .tag.pending { color: var(--accent); background: var(--accent-soft); border-color: rgba(255, 92, 122, 0.22); }
 
 /* account sheet */
-.account-head { display: flex; align-items: center; gap: 14px; padding: 6px 0 16px; }
-.account-head .avatar { width: 52px; height: 52px; font-size: 20px; }
+.account-head { display: flex; align-items: center; gap: 16px; padding: 10px 0 20px; }
+.account-head .avatar { width: 56px; height: 56px; font-size: 21px; }
 .account-head .name { font-weight: 700; font-size: var(--t-subtitle); }
 .account-head .email { color: var(--text-3); font-size: var(--t-small); direction: ltr; text-align: start; }
 
