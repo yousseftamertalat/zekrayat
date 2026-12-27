@@ -454,6 +454,7 @@ function viewAlbum() {
           ${album.description ? `<p class="desc">${esc(album.description)}</p>` : ''}
           <div class="album-stats">
             ${memberAvatars(members)}
+            ${members.length ? `<button class="members-chip" type="button" data-action="members">${t('album.members')}</button>` : ''}
             <span>${countLabel(photos.length, 'photo')}</span>
             <span class="sep">·</span>
             <span>${countLabel(members.length, 'member')}</span>
@@ -578,6 +579,35 @@ function sheetInvite() {
           `).join('')}
         </div>
       ` : ''}
+    </section>
+  `;
+}
+
+/** Everyone in the album in one list: the same three tiers the cards use, and
+ *  every row is the way into that person's card. */
+function sheetMembers() {
+  const members = (state.album && state.album.members) || [];
+  return `
+    <div class="scrim" data-action="close-sheet"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="${t('sheet.members.title')}">
+      <div class="sheet-grab"></div>
+      <div class="sheet-head">
+        <h2>${t('sheet.members.title')}</h2>
+        <button class="btn-icon sm" data-action="close-sheet" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
+      </div>
+      <p class="sheet-sub">${countLabel(members.length, 'member')}</p>
+      <div class="member-list">
+        ${members.map((m) => `
+          <div class="member-row" role="button" tabindex="0" data-action="member" data-user="${Number(m.id)}">
+            ${avatarHtml(m)}
+            <div class="info">
+              <div class="name">${esc(m.name)}</div>
+              <div class="sub">${t(TIER_LABEL[tierOf(m)])}</div>
+            </div>
+            ${m.role === 'owner' ? `<span class="tag">${t('tag.owner')}</span>` : ''}
+          </div>
+        `).join('')}
+      </div>
     </section>
   `;
 }
@@ -1198,10 +1228,16 @@ function closeDrawer({ fromHistory = false } = {}) {
   if (!fromHistory && history.state && history.state.zkDrawer) history.back();
 }
 
-window.addEventListener('popstate', () => {
-  if (state.drawer) closeDrawer({ fromHistory: true });
-  if (state.member) {
+window.addEventListener('popstate', (event) => {
+  const back = event.state || {};
+  if (state.drawer) { closeDrawer({ fromHistory: true }); return; }
+  // one layer per back press: the card first, the members sheet under it after
+  if (state.member && !back.zkMember) {
     state.member = null;
+    renderOverlay();
+  }
+  if (state.sheet && state.sheet.type === 'members' && !back.zkMembers) {
+    state.sheet = null;
     renderOverlay();
   }
 });
@@ -1646,6 +1682,7 @@ function renderOverlay() {
       'ios-guide': sheetIosGuide,
       confirm: sheetConfirm,
       'album-menu': sheetAlbumMenu,
+      members: sheetMembers,
     }[state.sheet.type]?.() || '');
   }
   overlay.innerHTML = parts.join('');
@@ -2261,6 +2298,14 @@ document.addEventListener('click', async (event) => {
       else location.hash = '#/';
       return;
 
+    case 'members':
+      state.sheet = { type: 'members' };
+      renderOverlay();
+      if (!(history.state && history.state.zkMembers)) {
+        try { history.pushState({ zkMembers: true }, '', location.href); } catch { /* history is not always writable */ }
+      }
+      return;
+
     case 'new-album':
       state.sheet = { type: 'new-album' };
       renderOverlay();
@@ -2440,11 +2485,13 @@ document.addEventListener('click', async (event) => {
     case 'close-sheet':
       // clicking the sheet card itself must not close it
       if (event.target.closest('.sheet') && !event.target.closest('[data-action="close-sheet"]')) return;
+      const wasMembers = Boolean(state.sheet && state.sheet.type === 'members');
       closeOverlay(() => {
         if (state.sheet && state.sheet.type === 'ios-guide') localStorage.setItem('zk.iosGuide', '1');
         state.sheet = null;
         state.files = [];
         renderOverlay();
+        if (wasMembers && history.state && history.state.zkMembers) history.back();
       });
       return;
 

@@ -86,6 +86,7 @@ const I18N = {
     /* album */
     'album.created': 'اتعمل {when}',
     'album.upload': 'ارفع صور',
+    'album.members': 'الأعضاء',
     'album.invite': 'اعزم زميل',
     'album.delete': 'امسح الألبوم',
     'cover.change': 'غيّر الغلاف',
@@ -106,6 +107,7 @@ const I18N = {
     'action.createAlbum': 'اعمل الألبوم',
 
     /* invite sheet */
+    'sheet.members.title': 'الأعضاء',
     'sheet.invite.title': 'اعزم زميل',
     'sheet.invite.sub': 'اعمل لينك وابعته لأي حد تحبه على واتساب. اللي يفتحه بيدخل الألبوم على طول.',
     'field.inviteEmail': 'إيميله',
@@ -354,6 +356,7 @@ const I18N = {
     /* album */
     'album.created': 'Created {when}',
     'album.upload': 'Upload photos',
+    'album.members': 'Members',
     'album.invite': 'Invite a friend',
     'album.delete': 'Delete album',
     'cover.change': 'Change cover',
@@ -374,6 +377,7 @@ const I18N = {
     'action.createAlbum': 'Create album',
 
     /* invite sheet */
+    'sheet.members.title': 'Members',
     'sheet.invite.title': 'Invite a friend',
     'sheet.invite.sub': 'Make a link and send it to whoever you like on WhatsApp. Whoever opens it joins the album.',
     'field.inviteEmail': 'Their email',
