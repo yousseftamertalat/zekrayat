@@ -243,20 +243,33 @@ img { display: block; max-width: 100%; }
   padding: var(--ring-w);
   background: conic-gradient(
     from 210deg,
-    #e8f3ff 0deg, #6b97c2 58deg, #c6dff4 120deg,
-    #3f6b96 190deg, #e4f0fd 250deg, #78a1c8 310deg, #e8f3ff 360deg
+    #dcecff 0deg, #5b87b4 58deg, #b4d2ee 120deg,
+    #2f5578 190deg, #d6e8fa 250deg, #6a94bf 310deg, #dcecff 360deg
   );
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 0.5px), #000 calc(100% - var(--ring-w)));
   mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 0.5px), #000 calc(100% - var(--ring-w)));
-  /* the hairline is the edge: on paper the band alone averaged 1.25:1 against
-     the page and read as a halo, so the edge is drawn, not implied */
-  box-shadow:
-    0 0 0 1px rgba(32, 68, 108, 0.85),
-    0 0 0 2px rgba(255, 255, 255, 0.55),
-    0 0 4px rgba(24, 52, 84, 0.22);
+  /* no shadow here: this element is masked to the band, and a mask clips the
+     shadow away with everything else outside it. The edge is ::after. */
+  box-shadow: none;
   pointer-events: none;
   z-index: 1;
 }
+
+/* The edge of the ring, drawn rather than implied: on paper the band alone
+   read as a halo at 1x. It sits on the band's outer pixel, so the ring ends in
+   a line in both themes. */
+.avatar.marked::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * (var(--ring-gap) + var(--ring-w)));
+  border-radius: 50%;
+  border: 1px solid rgba(30, 64, 102, 0.55);
+  pointer-events: none;
+  z-index: 1;
+}
+[data-theme="dark"] .avatar.marked::after { border-color: rgba(178, 214, 248, 0.42); }
+.avatar.gold::after { border-color: rgba(132, 92, 24, 0.55); }
+[data-theme="dark"] .avatar.gold::after { border-color: rgba(226, 190, 120, 0.45); }
 
 .avatar.sm.marked { --ring-w: 1px; --ring-gap: 2px; }
 .avatar.lg.marked,
