@@ -417,6 +417,10 @@ img { display: block; max-width: 100%; }
 
 .main { flex: 1; padding: 22px var(--gutter) calc(40px + env(safe-area-inset-bottom)); width: 100%; }
 .shell { width: 100%; max-width: 1080px; margin: 0 auto; }
+/* One container measure for every screen: a wide laptop gets a wider page, not
+   a phone column in the middle of an empty field. */
+@media (min-width: 1500px) { .shell { max-width: 1200px; } }
+@media (min-width: 1800px) { .shell { max-width: 1360px; } }
 
 .page-head { display: flex; align-items: flex-end; gap: 14px; margin: 4px 0 20px; }
 .page-head .titles { flex: 1; min-width: 0; }
@@ -439,19 +443,8 @@ img { display: block; max-width: 100%; }
 }
 
 /* ------------------------------------------------------------------ feed */
-
-.feed {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 14px;
-  align-items: start;
-}
-@media (min-width: 640px) {
-  .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; }
-}
-@media (min-width: 1080px) {
-  .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 24px; }
-}
+/* The grid itself lives with the albums screen, further down: one definition,
+   so the phone's two-up and the wider screens' column count cannot disagree. */
 
 .card { display: block; }
 
@@ -599,10 +592,26 @@ img { display: block; max-width: 100%; }
   gap: 22px;
 }
 @media (min-width: 640px) {
-  .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  .gallery { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px 22px; }
 }
-@media (min-width: 1080px) {
-  .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+
+/* A laptop has room for the album's facts and its two actions on one line, and
+   the photos start higher up the page instead of everything stacking in a
+   phone column. */
+@media (min-width: 900px) {
+  .album-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 28px;
+    align-items: end;
+  }
+  .album-hero .desc { grid-column: 1 / -1; max-width: 72ch; }
+  .album-stats { margin-top: 12px; }
+  .album-actions { margin-top: 0; justify-content: flex-end; }
+  /* a cover is a cover, not a panoramic strip: on a wide page it keeps a
+     readable proportion and the photo grid below gets the width */
+  .album-cover { height: min(46vh, 400px); max-width: 760px; border-radius: 26px; }
+  .album-top .album-title { font-size: 30px; }
 }
 
 .shot { margin: 0; }
@@ -2288,7 +2297,7 @@ html[lang='ar'] .field label { letter-spacing: 0; font-size: 12px; }
 }
 
 /* --------------------------------------------------------------- albums */
-.shell.albums-screen { max-width: none; padding: 0; }
+.shell.albums-screen { padding: 0; }
 .albums-head { padding: 18px 0 0; }
 .albums-head .eyebrow { margin-bottom: 8px; }
 .albums-head .display { font-size: 36px; }
@@ -2296,9 +2305,19 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
 
 .feed {
   display: grid;
+  /* phones keep the two-up grid that has been in his hand all day */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px 14px;
   padding: 22px 0 calc(120px + env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  /* tablets and up add columns as the width allows, with a floor on the tile so
+     a three-up grid never squeezes a title into three words a line */
+  .feed {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 28px 22px;
+    padding-bottom: 40px;
+  }
 }
 
 /* One album is a hero, not a lonely card in a half-empty grid. This has to sit
@@ -2312,7 +2331,7 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
 .feed-single .card-body { padding: 12px 0 0; }
 .feed-single .card-meta { font-size: 13px; }
 @media (min-width: 640px) {
-  .feed-single { grid-template-columns: minmax(0, 1fr); }
+  .feed-single { grid-template-columns: minmax(0, 1fr); max-width: 760px; }
   .feed-single .card-media { aspect-ratio: 16 / 7; }
 }
 .card { display: block; color: inherit; text-decoration: none; }
@@ -2373,9 +2392,18 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
   z-index: 15;
 }
 
-@media (min-width: 720px) {
-  .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 980px; margin: 0 auto; }
-  .albums-head { max-width: 980px; margin: 0 auto; }
+/* The title and the way to make an album sit on one line on a wide screen; on
+   a phone the pill at the bottom stays exactly where it is. */
+.albums-head-row { display: flex; align-items: flex-end; gap: 16px; }
+.albums-head-text { flex: 1; min-width: 0; }
+.albums-new { display: none; flex: none; }
+
+@media (min-width: 900px) {
+  .albums-head { padding-top: 26px; }
+  .albums-head .display { font-size: 40px; }
+  .albums-new { display: inline-flex; }
+  /* with the action in the header the floating pill would be a second button */
+  .fab { display: none; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -2615,19 +2643,62 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   50% { transform: translateY(-7px); }
 }
 .float { animation: charFloat 6s ease-in-out infinite; }
-/* Tablets in portrait: one comfortable column, wider than a phone's, with the
-   stage given room rather than the phone's 236px. */
-@media (min-width: 640px) and (max-width: 899px) {
-  .auth-card { max-width: 620px; }
-  .charhero { height: 320px; }
-}
 
 /* Laptop and desktop: the form and the figure sit side by side, the figure in
    its own panel with a ceiling on it, so he never becomes a billboard and the
    form never floats in the middle of an empty field. */
+
+/* a 393x852 phone is the shortest screen this has to fit: the stage gives back
+   the height the sign-up tab's extra field needs, so the primary action stays
+   on screen on both tabs without scrolling */
+@media (max-height: 900px) and (max-width: 899px) {
+  .charhero { height: 236px; }
+  .auth-body { padding-top: 12px; }
+  .auth-body .segmented { margin-top: 14px; }
+  .auth-body .field { margin-bottom: 10px; }
+}
+
+@media (min-width: 520px) {
+  .charhero { height: 400px; }
+  .char-badge { width: 116px; height: 116px; left: 20px; bottom: 30px; }
+}
+
+/* Tablets in portrait: one comfortable column, wider than a phone's, and the
+   stage becomes a panel with a real bottom edge instead of a fade that stopped
+   short of the figure and left a visible cut across his waist. */
+@media (min-width: 640px) and (max-width: 899px) {
+  .auth-card { max-width: 620px; }
+  .charhero {
+    height: 300px;
+    margin: 0 var(--p-gutter);
+    border-radius: 30px;
+    overflow: hidden;
+  }
+  .charhero::after { display: none; }
+  .charhero img.char {
+    height: 116%;
+    bottom: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .charhero .top { padding-top: 14px; }
+}
+
+/* A laptop or desktop: the form and the figure side by side, the pair centred
+   in the space above the credit, which runs across the full width at the foot
+   of the screen. */
 @media (min-width: 900px) {
-  .auth { display: grid; place-items: center; padding: 32px 24px; }
+  .auth {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    /* the pair centres inside its row; the credit spans the page under it */
+    justify-items: stretch;
+    padding: 32px clamp(24px, 4vw, 64px) 0;
+  }
   .auth-card {
+    grid-row: 1;
+    align-self: center;
+    justify-self: center;
     display: grid;
     grid-template-columns: 420px 400px;
     gap: 64px;
@@ -2651,26 +2722,17 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   }
   .auth-body { padding: 0; }
   .charhero .top { padding-top: 14px; }
+  .brand-foot {
+    grid-row: 2;
+    max-width: none;
+    margin: 0;
+    padding: 18px 0 calc(20px + env(safe-area-inset-bottom));
+  }
 }
 
 @media (min-width: 1500px) {
   .auth-card { grid-template-columns: 520px 420px; gap: 88px; max-width: 1060px; }
   .charhero { height: min(640px, 78vh); }
-}
-
-/* a 393x852 phone is the shortest screen this has to fit: the stage gives back
-   the height the sign-up tab's extra field needs, so the primary action stays
-   on screen on both tabs without scrolling */
-@media (max-height: 900px) {
-  .charhero { height: 236px; }
-  .auth-body { padding-top: 12px; }
-  .auth-body .segmented { margin-top: 14px; }
-  .auth-body .field { margin-bottom: 10px; }
-}
-
-@media (min-width: 520px) {
-  .charhero { height: 400px; }
-  .char-badge { width: 116px; height: 116px; left: 20px; bottom: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .float { animation: none; }
@@ -2797,8 +2859,12 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 /* ------------------------------------------------------- the studio credit */
 
 .brand-foot {
+  /* the credit runs the width of the page in every layout: the rule above it is
+     the page's own edge, not a short line under a centred column */
+  width: 100%;
   margin: 18px 0 4px;
   padding-top: 16px;
+  padding-inline: var(--p-gutter);
   border-top: 1px solid var(--line);
   display: flex;
   flex-direction: column;

@@ -280,15 +280,19 @@ function viewAuth() {
             <button type="button" data-action="tab" data-mode="${signup ? 'login' : 'signup'}">${signup ? t('auth.login') : t('auth.footSignupCta')}</button>
           </p>
 
-          <footer class="brand-foot">
-            <img class="brand-mark" src="/img/kobra-mark.png" alt="Kobra Dev" width="26" height="26" draggable="false" />
-            <div class="brand-lines" dir="ltr" lang="en">
-              <p class="brand-legal">&copy; 2026 Kobra Dev. All rights reserved.</p>
-              <p class="brand-credit">Powered by Youssef Tamer.</p>
-            </div>
-          </footer>
         </div>
       </div>
+      <!-- The credit belongs to the page, not to the form column: on a laptop it
+           runs across the full width at the bottom of the screen, so the pair
+           above it is centred in what is left instead of the page reading
+           top-heavy with an empty corner. -->
+      <footer class="brand-foot">
+        <img class="brand-mark" src="/img/kobra-mark.png" alt="Kobra Dev" width="26" height="26" draggable="false" />
+        <div class="brand-lines" dir="ltr" lang="en">
+          <p class="brand-legal">&copy; 2026 Kobra Dev. All rights reserved.</p>
+          <p class="brand-credit">Powered by Youssef Tamer.</p>
+        </div>
+      </footer>
     </div>
   `;
 }
@@ -372,8 +376,17 @@ function viewAlbums() {
     <main class="main">
       <div class="shell view albums-screen">
         <header class="albums-head">
-          <p class="eyebrow">${summary}</p>
-          <h1 class="display">${t('albums.title')}</h1>
+          <div class="albums-head-row">
+            <div class="albums-head-text">
+              <p class="eyebrow">${summary}</p>
+              <h1 class="display">${t('albums.title')}</h1>
+            </div>
+            <!-- On a wide screen the way to make an album is an action beside the
+                 title, not a pill floating in the middle of the page. -->
+            <button class="btn btn-primary albums-new" data-action="new-album">
+              ${icon('plus', 'sm')} ${t('albums.new')}
+            </button>
+          </div>
         </header>
 
         ${albums.length ? `
