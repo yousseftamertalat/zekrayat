@@ -390,8 +390,10 @@ function viewAlbums() {
 
 function memberAvatars(members, max = 3) {
   const shown = members.slice(0, max);
+  // Every face in the row is a way into that person's card: the row under the
+  // album is where people look for who is in it.
   return `<span class="avatar-row">${shown.map((m) =>
-    avatarHtml(m, 'sm')).join('')}</span>`;
+    `<button class="avatar-btn" type="button" data-action="member" data-user="${Number(m.id)}" aria-label="${esc(m.name || '')}">${avatarHtml(m, 'sm')}</button>`).join('')}</span>`;
 }
 
 function shot(photo, index) {
@@ -1198,6 +1200,10 @@ function closeDrawer({ fromHistory = false } = {}) {
 
 window.addEventListener('popstate', () => {
   if (state.drawer) closeDrawer({ fromHistory: true });
+  if (state.member) {
+    state.member = null;
+    renderOverlay();
+  }
 });
 
 /* The gesture: it has to start on the edge, and it has to be more sideways than
@@ -2114,12 +2120,17 @@ document.addEventListener('click', async (event) => {
     case 'member':
       state.member = { id: Number(target.dataset.user) };
       renderOverlay();
+      // the back button closes the card, like the drawer and every panel over the page
+      if (!(history.state && history.state.zkMember)) {
+        try { history.pushState({ zkMember: true }, '', location.href); } catch { /* history is not always writable */ }
+      }
       return;
 
     case 'close-member':
       if (event.target.closest('.member-card') && !event.target.closest('[data-action="close-member"]')) return;
       state.member = null;
       renderOverlay();
+      if (history.state && history.state.zkMember) history.back();
       return;
 
     case 'member-gold': {

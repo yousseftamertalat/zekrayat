@@ -515,6 +515,17 @@ img { display: block; max-width: 100%; }
 .avatar-row { display: flex; align-items: center; }
 .avatar-row .avatar { margin-inline-start: -8px; border: 2px solid var(--surface); }
 .avatar-row .avatar:first-child { margin-inline-start: 0; }
+/* The face itself is the button: the row looks the same as before, it just
+   answers to a tap now. */
+.avatar-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; margin: 0; border: 0; background: none; color: inherit;
+  border-radius: 50%; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.avatar-row .avatar-btn { margin-inline-start: -8px; }
+.avatar-row .avatar-btn:first-child { margin-inline-start: 0; }
+.avatar-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* ------------------------------------------------------------------ album header */
 
