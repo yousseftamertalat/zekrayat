@@ -315,7 +315,10 @@ app.post('/api/auth/verify/send', requireUser, wrap(async (req, res) => {
 
   const token = crypto.randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  await run('DELETE FROM email_verifications WHERE user_id = ? AND used_at IS NULL', [req.user.id]);
+  // Only expired links are cleared. Asking for a new letter must never kill the
+  // link that is already sitting in his inbox: people press the button twice,
+  // then click the first email, and a one-live-link rule makes that link dead.
+  await run('DELETE FROM email_verifications WHERE user_id = ? AND used_at IS NULL AND expires_at < ?', [req.user.id, now()]);
   await run(
     'INSERT INTO email_verifications (token, user_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)',
     [token, req.user.id, req.user.email, now(), expires],

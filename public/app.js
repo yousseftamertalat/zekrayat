@@ -1189,6 +1189,47 @@ async function route() {
   }
 }
 
+/**
+ * Confirming in another tab, another browser or the phone's mail app happens
+ * outside this page. When it comes back to the foreground the state is checked
+ * again, so the app never insists the address is unconfirmed after it was.
+ */
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!state.user || !state.verificationRequired || state.emailVerified) return;
+  try {
+    const me = await api('/api/me');
+    if (me && me.email_verified && !state.emailVerified) {
+      state.emailVerified = true;
+      render();
+      toast(t('verify.done'));
+    }
+  } catch {
+    /* offline: keep what we have */
+  }
+});
+
+/**
+ * The line that tells a person what happened to their confirmation. It stays
+ * until it is answered: a toast alone left them guessing.
+ */
+function showVerifyNote(kind) {
+  const el = document.getElementById('verify-note');
+  if (!el) return;
+  if (!kind) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const canRetry = kind === 'expired' && state.user;
+  el.innerHTML = `
+    <div class="verify-note-inner">
+      <span class="verify-note-text">${esc(t(kind === 'expired' ? 'verify.expired' : 'verify.done'))}</span>
+      ${canRetry ? `<button class="btn btn-quiet sm" data-action="send-verify">${t('verify.send')}</button>` : ''}
+    </div>`;
+  el.hidden = false;
+}
+
 async function boot() {
   try {
     const { user, limits, email_verified, verification_required } = await api('/api/me');
@@ -1208,9 +1249,22 @@ async function boot() {
   if (landed) {
     history.replaceState(null, '', location.pathname + location.hash);
     if (landed === 'ok') {
-      state.emailVerified = true;
+      // The database is the authority, not the query string: ask it, then
+      // repaint. Without the repaint the sheet kept showing "not confirmed"
+      // even though the confirmation had landed.
+      try {
+        const me = await api('/api/me');
+        state.user = me.user || state.user;
+        state.emailVerified = Boolean(me.email_verified);
+        state.verificationRequired = Boolean(me.verification_required);
+      } catch {
+        state.emailVerified = true;
+      }
+      render();
+      showVerifyNote(null);
       toast(t('verify.done'));
     } else {
+      showVerifyNote('expired');
       toast(t('verify.expired'));
     }
   }
@@ -1636,6 +1690,7 @@ document.addEventListener('click', async (event) => {
       target.dataset.busy = '1';
       try {
         await api('/api/auth/verify/send', { method: 'POST' });
+        showVerifyNote(null);
         toast(t('verify.sent'));
       } catch (error) {
         toast(error.message);

@@ -798,6 +798,34 @@ html.theme-fading *::after {
 .install-copy span { font-size: var(--t-micro); color: var(--text-2); line-height: 1.55; }
 
 /* offline state */
+/* A confirmation that failed used to leave only a toast, so a person could
+   land back in the app with no idea whether it worked. This stays on screen
+   until it is dealt with. */
+.verify-note {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 94;
+  padding: calc(10px + env(safe-area-inset-top)) var(--p-gutter) 10px;
+  background: rgba(122, 74, 12, 0.95);
+  backdrop-filter: blur(10px);
+  color: #ffe9c7;
+  font-size: var(--t-small);
+  line-height: 1.45;
+}
+.verify-note[hidden] { display: none; }
+.verify-note-inner {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  text-align: start;
+}
+.verify-note-text { flex: 1; }
+.verify-note .btn { flex: 0 0 auto; }
+
 .offline-bar {
   display: none;
   position: fixed;
