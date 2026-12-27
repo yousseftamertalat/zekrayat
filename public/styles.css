@@ -322,8 +322,8 @@ img { display: block; max-width: 100%; }
 .avatar.gold::before {
   background: conic-gradient(
     from 210deg,
-    #fff8e6 0deg, #d9ab52 58deg, #fbeecb 120deg,
-    #b5852f 190deg, #fff6df 250deg, #cf9f45 310deg, #fff8e6 360deg
+    #ffefc4 0deg, #e3a93a 58deg, #fbe0a2 120deg,
+    #bb8320 190deg, #ffeec6 250deg, #dda43c 310deg, #ffefc4 360deg
   );
   box-shadow:
     0 0 0 0.75px rgba(140, 100, 30, 0.55),
@@ -332,7 +332,7 @@ img { display: block; max-width: 100%; }
 /* a deeper disc than the stone's, so the bright bar has something to stand
    against: at 9px the silhouette is all that carries the mark */
 .avatar.gold .avatar-badge {
-  background: linear-gradient(160deg, #7d5510 0%, #3d2905 100%);
+  background: linear-gradient(160deg, #9c6f1e 0%, #5c3f0a 100%);
   box-shadow:
     0 0 0 1px rgba(255, 232, 176, 0.5),
     0 1px 3px rgba(40, 28, 6, 0.35);
@@ -345,15 +345,15 @@ img { display: block; max-width: 100%; }
 [data-theme="dark"] .avatar.gold::before {
   background: conic-gradient(
     from 210deg,
-    #fff6e0 0deg, #c99a3c 58deg, #f7e6bd 120deg,
-    #a2741f 190deg, #fff2d2 250deg, #d3a548 310deg, #fff6e0 360deg
+    #ffeec2 0deg, #d6a238 58deg, #f7dfa6 120deg,
+    #a97c1c 190deg, #ffeec8 250deg, #dcae44 310deg, #ffeec2 360deg
   );
   box-shadow:
     0 0 0 0.75px rgba(226, 190, 120, 0.5),
     0 1px 4px rgba(0, 0, 0, 0.55);
 }
 [data-theme="dark"] .avatar.gold .avatar-badge {
-  background: linear-gradient(160deg, #6d4f1c 0%, #3d2c0c 100%);
+  background: linear-gradient(160deg, #8a6524 0%, #4d3710 100%);
   box-shadow:
     0 0 0 1px rgba(232, 196, 124, 0.55),
     0 1px 3px rgba(0, 0, 0, 0.6);
@@ -1238,6 +1238,8 @@ body.offline #app { padding-top: 34px; }
   justify-content: center;
   padding: 16px;
   overflow: hidden;
+  /* the swipe owns the horizontal axis; the vertical still scrolls the page */
+  touch-action: pan-y;
 }
 .lightbox-stage img {
   max-width: 100%;

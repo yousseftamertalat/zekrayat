@@ -1330,8 +1330,8 @@ function cropSheet() {
         <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="${c.zoom}" aria-label="${t('crop.zoom')}" />
       </label>
       <div class="crop-actions">
-        <button class="btn btn-ghost" data-action="crop-cancel">${t('crop.cancel')}</button>
         <button class="btn btn-primary" data-action="crop-use">${t('crop.use')}</button>
+        <button class="btn btn-ghost" data-action="crop-cancel">${t('crop.cancel')}</button>
       </div>
     </div>
   `;
@@ -1367,6 +1367,72 @@ function paintCrop() {
   img.style.transform = `translate(-50%, -50%) translate(${c.x}px, ${c.y}px)`;
   const slider = document.getElementById('crop-zoom');
   if (slider && Math.abs(Number(slider.value) - c.zoom) > 0.001) slider.value = c.zoom;
+}
+
+/**
+ * The gallery swipes: one photo at a time, following the finger, and it commits
+ * only past a real distance or a real flick. The drawer's edge gesture already
+ * bails while a lightbox is open, so the two can never both answer one drag.
+ */
+function bindLightboxSwipe() {
+  const stage = overlay && overlay.querySelector('.lightbox-stage');
+  if (!stage) return;
+  const img = stage.querySelector('[data-lightbox-img]');
+  if (!img) return;
+  const photos = (state.album && state.album.photos) || [];
+  if (photos.length < 2) return;
+  // next always lives on the far side of the reading direction
+  const sign = document.documentElement.dir === 'rtl' ? 1 : -1;
+  let drag = null;
+
+  stage.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('button')) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    drag = { x: event.clientX, y: event.clientY, dx: 0, dy: 0, at: performance.now(), live: false };
+  }, { passive: true });
+
+  stage.addEventListener('pointermove', (event) => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.live) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+      drag.live = true;
+      img.style.transition = 'none';
+    }
+    drag.dx = dx;
+    drag.dy = dy;
+    // a wall at either end, so the ends feel like ends rather than a dead drag
+    const index = state.lightbox?.index ?? 0;
+    const atEnd = (dx * sign > 0 && index >= photos.length - 1) || (dx * sign < 0 && index <= 0);
+    const travel = atEnd ? dx * 0.28 : dx;
+    img.style.transform = `translate3d(${travel}px, 0, 0) scale(${1 - Math.min(0.06, Math.abs(travel) / 2400)})`;
+  }, { passive: true });
+
+  const settle = (event) => {
+    if (!drag) return;
+    const wasLive = drag.live;
+    const dx = drag.dx;
+    const elapsed = Math.max(1, performance.now() - drag.at);
+    const speed = Math.abs(dx) / elapsed;
+    drag = null;
+    if (!wasLive) return;
+    const width = stage.clientWidth || 320;
+    const passed = Math.abs(dx) > Math.max(48, width * 0.18) || (speed > 0.4 && Math.abs(dx) > 24);
+    const index = state.lightbox?.index ?? 0;
+    const forward = dx * sign > 0;
+    const target = passed ? (forward ? index + 1 : index - 1) : index;
+    if (target !== index && target >= 0 && target < photos.length) {
+      state.lightbox = { index: target };
+      renderOverlay();
+      return;
+    }
+    img.style.transition = 'transform 220ms cubic-bezier(0.2, 0.9, 0.2, 1)';
+    img.style.transform = '';
+  };
+  stage.addEventListener('pointerup', settle, { passive: true });
+  stage.addEventListener('pointercancel', settle, { passive: true });
 }
 
 function bindCrop() {
@@ -1541,6 +1607,7 @@ function renderOverlay() {
   document.body.style.overflow = open ? 'hidden' : '';
 
   hydrateImages(overlay);
+  if (state.lightbox) bindLightboxSwipe();
   if (state.crop) bindCrop();
   if (state.sheet && state.sheet.type !== 'confirm') {
     // a field takes focus; a sheet with nothing to type into keeps focus where it
