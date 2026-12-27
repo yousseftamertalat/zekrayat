@@ -129,6 +129,10 @@ async function init() {
     // is a flag on the account, not an email in the code, so granting it later
     // is a data change rather than a deploy.
     'ALTER TABLE users ADD COLUMN unlimited_invites INTEGER NOT NULL DEFAULT 0',
+    // A premium account wears a diamond frame around its photo wherever the
+    // photo appears. A flag on the row, for the same reason: granting it is a
+    // data change, not a deploy.
+    'ALTER TABLE users ADD COLUMN premium INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE sessions ADD COLUMN sid TEXT',
     'ALTER TABLE sessions ADD COLUMN last_seen TEXT',
     'ALTER TABLE sessions ADD COLUMN user_agent TEXT',

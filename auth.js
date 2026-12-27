@@ -91,7 +91,7 @@ function passwordProblem(password) {
 async function getUserBySession(token) {
   if (!token) return null;
   const row = await get(
-    `SELECT u.id, u.name, u.email, u.avatar_updated_at, u.unlimited_invites, s.expires_at, s.last_seen, s.sid
+    `SELECT u.id, u.name, u.email, u.avatar_updated_at, u.unlimited_invites, u.premium, s.expires_at, s.last_seen, s.sid
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`,
     [token],
@@ -120,6 +120,7 @@ async function getUserBySession(token) {
       email: row.email,
       avatar_url: row.avatar_updated_at ? `/api/users/${Number(row.id)}/avatar?v=${encodeURIComponent(row.avatar_updated_at)}` : null,
       unlimited_invites: Number(row.unlimited_invites) === 1,
+      premium: Number(row.premium) === 1,
     },
   };
 }

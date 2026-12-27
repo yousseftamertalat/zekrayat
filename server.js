@@ -247,7 +247,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 
   const paused = Math.max(await throttle.lockRemaining(accountKey), await throttle.lockRemaining(ipKey));
 
-  const user = await get('SELECT id, name, email, password_hash, avatar_updated_at FROM users WHERE email = ?', [email]);
+  const user = await get('SELECT id, name, email, password_hash, avatar_updated_at, premium FROM users WHERE email = ?', [email]);
   // Always run a verify, so an address that does not exist costs the same time
   // as one that does and nobody can map the accounts from the clock.
   const ok = await verifyPassword(password, user ? user.password_hash : DUMMY_HASH);
@@ -266,6 +266,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
         name: user.name,
         email: user.email,
         avatar_url: user.avatar_updated_at ? `/api/users/${Number(user.id)}/avatar?v=${encodeURIComponent(user.avatar_updated_at)}` : null,
+        premium: Number(user.premium) === 1,
       },
     });
   }
@@ -467,7 +468,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
   if (!album) return;
 
   const members = await all(
-    `SELECT u.id, u.name, u.email, u.avatar_updated_at, m.role, m.joined_at
+    `SELECT u.id, u.name, u.email, u.avatar_updated_at, u.premium, m.role, m.joined_at
      FROM album_members m JOIN users u ON u.id = m.user_id
      WHERE m.album_id = ?
      ORDER BY CASE m.role WHEN 'owner' THEN 0 ELSE 1 END, m.joined_at`,
@@ -476,7 +477,8 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
 
   const photos = await all(
     `SELECT p.id, p.original_name, p.mime_type, p.size, p.caption, p.created_at,
-            u.id AS uploader_id, u.name AS uploader_name, u.avatar_updated_at AS uploader_avatar_at
+            u.id AS uploader_id, u.name AS uploader_name, u.avatar_updated_at AS uploader_avatar_at,
+            u.premium AS uploader_premium
      FROM photos p JOIN users u ON u.id = p.user_id
      WHERE p.album_id = ?
      ORDER BY p.created_at DESC, p.id DESC`,
@@ -498,6 +500,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
       role: m.role,
       joined_at: m.joined_at,
       avatar_url: m.avatar_updated_at ? `/api/users/${Number(m.id)}/avatar?v=${encodeURIComponent(m.avatar_updated_at)}` : null,
+      premium: Number(m.premium) === 1,
     })),
     invites,
     photos: photos.map((p) => ({
@@ -510,6 +513,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
       uploader_id: Number(p.uploader_id),
       uploader_name: p.uploader_name,
       uploader_avatar_url: p.uploader_avatar_at ? `/api/users/${Number(p.uploader_id)}/avatar?v=${encodeURIComponent(p.uploader_avatar_at)}` : null,
+      uploader_premium: Number(p.uploader_premium) === 1,
     })),
   });
 }));

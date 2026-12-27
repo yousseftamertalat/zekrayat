@@ -41,9 +41,16 @@ const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperC
 function avatarHtml(person, cls = '') {
   const name = (person && person.name) || '';
   const url = person && person.avatar_url;
-  const classes = `avatar${cls ? ' ' + cls : ''}`;
-  if (url) return `<img class="${classes} photo" src="${esc(url)}" alt="${esc(name)}" />`;
-  return `<span class="${classes}" style="${avatarStyle(name)}">${esc(initial(name))}</span>`;
+  // A premium account's photo wears a diamond bezel. The flag comes from the
+  // account row, so the frame follows the person everywhere, not one screen.
+  const premium = Boolean(person && (person.premium === true || Number(person.premium) === 1));
+  const classes = `avatar${cls ? ' ' + cls : ''}${premium ? ' premium' : ''}`;
+  // One wrapper owns the shape, the frame and the size; the photo or the
+  // initial sits inside it. That way a frame can be drawn around either.
+  const inner = url
+    ? `<img class="avatar-img" src="${esc(url)}" alt="${esc(name)}" />`
+    : `<span class="avatar-initial">${esc(initial(name))}</span>`;
+  return `<span class="${classes}"${url ? '' : ` style="${avatarStyle(name)}"`}>${inner}</span>`;
 }
 
 function avatarStyle(name) {
@@ -372,7 +379,7 @@ function shot(photo, index) {
       <figcaption class="shot-body">
         ${photo.caption ? `<p class="shot-caption">${esc(photo.caption)}</p>` : ''}
         <div class="shot-meta">
-          ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url }, 'sm')}
+          ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, premium: photo.uploader_premium }, 'sm')}
           <span class="who">${esc(photo.uploader_name)}</span>
           <span class="sep">·</span>
           <span title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
@@ -911,7 +918,7 @@ function lightbox() {
   return `
     <div class="lightbox" role="dialog" aria-modal="true" aria-label="${t('lightbox.open')}" data-lightbox>
       <div class="lightbox-bar">
-        ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url }, 'sm')}
+        ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, premium: photo.uploader_premium }, 'sm')}
         <div class="who">
           <span class="name">${esc(photo.uploader_name)}</span>
           <span class="when" title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
@@ -1465,7 +1472,12 @@ function stepPhoto(delta) {
     stage.style.animation = '';
   }
   const bar = overlay.querySelector('.lightbox-bar .avatar');
-  if (bar) bar.textContent = initial(photo.uploader_name);
+  if (bar) {
+    bar.outerHTML = avatarHtml(
+      { name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, premium: photo.uploader_premium },
+      'sm',
+    );
+  }
   const name = overlay.querySelector('.lightbox-bar .name');
   if (name) name.textContent = photo.uploader_name;
   const when = overlay.querySelector('.lightbox-bar .when');
