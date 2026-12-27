@@ -628,7 +628,13 @@ img { display: block; max-width: 100%; }
        a column of nothing underneath */
     align-items: center;
   }
-  .album-head.has-cover .album-cover { max-width: none; margin: 6px 0 0; }
+  /* sharing the row with the facts, the cover can take the width without
+     turning into a panoramic strip: its height grows with it */
+  .album-head.has-cover .album-cover {
+    max-width: none;
+    height: min(52vh, 480px);
+    margin: 6px 0 0;
+  }
   .album-head.has-cover .album-hero { display: block; }
   .album-head.has-cover .album-hero .desc { max-width: none; }
   .album-head.has-cover .album-actions { justify-content: flex-start; margin-top: 16px; }
