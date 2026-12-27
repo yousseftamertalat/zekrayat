@@ -595,10 +595,10 @@ img { display: block; max-width: 100%; }
   .gallery { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px 22px; }
 }
 
-/* A laptop has room for the album's facts and its two actions on one line, and
-   the photos start higher up the page instead of everything stacking in a
-   phone column. */
-@media (min-width: 900px) {
+/* A tablet or a laptop has room for the album's facts and its two actions on
+   one line, and the photos start higher up the page instead of everything
+   stacking in a phone column. */
+@media (min-width: 640px) {
   .album-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -608,10 +608,31 @@ img { display: block; max-width: 100%; }
   .album-hero .desc { grid-column: 1 / -1; max-width: 72ch; }
   .album-stats { margin-top: 12px; }
   .album-actions { margin-top: 0; justify-content: flex-end; }
+  .album-top .album-title { font-size: 30px; }
+}
+@media (min-width: 900px) {
   /* a cover is a cover, not a panoramic strip: on a wide page it keeps a
      readable proportion and the photo grid below gets the width */
   .album-cover { height: min(46vh, 400px); max-width: 760px; border-radius: 26px; }
-  .album-top .album-title { font-size: 30px; }
+}
+
+/* With no description the header row used to leave a third of the page empty
+   beside a capped cover. On a wide screen the cover and the facts share the
+   row instead: the cover takes the room, the facts stand beside it. */
+@media (min-width: 1000px) {
+  .album-head.has-cover {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 34px;
+    /* the facts sit centred against the cover rather than at its top edge with
+       a column of nothing underneath */
+    align-items: center;
+  }
+  .album-head.has-cover .album-cover { max-width: none; margin: 6px 0 0; }
+  .album-head.has-cover .album-hero { display: block; }
+  .album-head.has-cover .album-hero .desc { max-width: none; }
+  .album-head.has-cover .album-actions { justify-content: flex-start; margin-top: 16px; }
+  .album-head.has-cover + .gallery { margin-top: 26px; }
 }
 
 .shot { margin: 0; }
@@ -2398,7 +2419,10 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
 .albums-head-text { flex: 1; min-width: 0; }
 .albums-new { display: none; flex: none; }
 
-@media (min-width: 900px) {
+/* From tablet width up the title and the way to make an album sit on one line,
+   and the floating pill goes away: a tablet in landscape should not read as a
+   phone with an empty field under it. */
+@media (min-width: 640px) {
   .albums-head { padding-top: 26px; }
   .albums-head .display { font-size: 40px; }
   .albums-new { display: inline-flex; }
@@ -3168,3 +3192,31 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 .member-card > .btn-quiet { width: 100%; }
 .member-row[role="button"] { cursor: pointer; }
 .member-row[role="button"]:active { background: var(--surface-2); }
+
+/* ---------------------------------------------------------------------------
+   Sheets on a laptop and a desktop: a centred dialog, not a phone sheet glued
+   to the bottom edge of a 1920 screen. The phone keeps the sheet it has.
+   ------------------------------------------------------------------------- */
+@media (min-width: 900px) {
+  .sheet {
+    inset-block-end: auto;
+    inset-block-start: 50%;
+    width: min(92vw, 620px);
+    max-width: 620px;
+    max-height: min(86vh, 780px);
+    border-radius: var(--r-l);
+    border: 1px solid var(--glass-border);
+    padding-bottom: 24px;
+    transform: translateY(-50%);
+    animation: sheet-in-center 240ms var(--ease-out) both;
+  }
+  .sheet.is-closing { animation: sheet-out-center 180ms var(--ease) both; }
+}
+@keyframes sheet-in-center {
+  from { opacity: 0; transform: translateY(-46%) scale(0.985); }
+  to { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+@keyframes sheet-out-center {
+  from { opacity: 1; transform: translateY(-50%) scale(1); }
+  to { opacity: 0; transform: translateY(-46%) scale(0.985); }
+}

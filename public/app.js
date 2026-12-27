@@ -458,17 +458,20 @@ function albumTopBar(album, isOwner) {
 function viewAlbum() {
   const { album, members = [], photos = [], invites = [] } = state.album;
   const isOwner = album.owner_id === state.user?.id;
+  // the cover only exists once an album has more than one photo; the head block
+  // tells the layout whether there is a cover to share the row with the facts
+  const hasCover = Boolean(album.cover_url && photos.length > 1);
 
   return `
     <main class="main">
       <div class="shell view">
         ${albumTopBar(album, isOwner)}
 
-        ${album.cover_url && photos.length > 1 ? `
+        <div class="album-head${hasCover ? ' has-cover' : ''}">
+        ${hasCover ? `
           <div class="album-cover${state.coverFresh ? ' is-fresh' : ''}">
             <img src="${esc(album.cover_url)}" alt="" data-img />
           </div>` : ''}
-        <input id="cover-input" type="file" accept="image/*" hidden />
 
         <header class="album-hero">
           ${album.description ? `<p class="desc">${esc(album.description)}</p>` : ''}
@@ -486,6 +489,8 @@ function viewAlbum() {
             <button class="btn btn-outline" data-action="invite">${icon('mail', 'sm')} ${t('album.invite')}</button>
           </div>
         </header>
+        </div>
+        <input id="cover-input" type="file" accept="image/*" hidden />
 
         ${photos.length ? `
           <div class="gallery">${photos.map(shot).join('')}</div>
