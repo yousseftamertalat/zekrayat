@@ -658,7 +658,7 @@ function sheetUpload() {
 
 /** Everything under the account's head. One body, two containers: the sheet
  *  and the drawer are the same account screen, so they cannot drift apart. */
-function accountBody() {
+function accountBody({ withInvite = true } = {}) {
   return `
     <label class="account-photo">
       <input id="avatar-input" type="file" accept="image/*" hidden />
@@ -669,7 +669,7 @@ function accountBody() {
     ${passwordBlock()}
     ${sessionsBlock()}
     ${settingsBlock()}
-    ${inviteAppBlock()}
+    ${withInvite ? inviteAppBlock() : ''}
     <div class="sheet-actions">
       <button class="btn btn-outline" data-action="logout">${icon('logout', 'sm')} ${t('action.logout')}</button>
     </div>
@@ -719,8 +719,9 @@ function drawerAccount() {
         <div class="count"><b>${AR(albums.length)}</b><span>${tileWord(albums.length, 'drawer.albums', 'drawer.albumOne')}</span></div>
         <div class="count"><b>${AR(photos)}</b><span>${tileWord(photos, 'drawer.photos', 'drawer.photoOne')}</span></div>
       </div>
+      ${inviteAppBlock()}
       <div class="drawer-body">
-        ${accountBody()}
+        ${accountBody({ withInvite: false })}
       </div>
     </aside>
   `;
@@ -773,7 +774,7 @@ function sessionsBlock() {
     : list.map((s) => `
         <li class="session-row">
           <span class="row-copy">
-            <strong>${esc(s.device)}</strong>
+            <strong>${esc(s.device || t('sessions.browser'))}</strong>
             <span>${s.current ? t('sessions.this') : t('sessions.lastSeen', { when: timeAgo(s.last_seen) })}</span>
           </span>
           ${s.current || !s.id ? '' : `<button class="btn-icon sm" data-action="revoke-session" data-sid="${esc(s.id)}" aria-label="${t('sessions.revoke')}">${icon('close', 'sm')}</button>`}

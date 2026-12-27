@@ -144,7 +144,9 @@ function deviceLabel(ua = '') {
     : /Firefox\//.test(s) ? 'Firefox'
     : /Safari\//.test(s) ? 'Safari'
     : '';
-  return [os, br].filter(Boolean).join(' · ') || 'متصفح تاني';
+  // Nothing readable in the agent string is not "another browser": it is just a
+  // browser, and the caller words it.
+  return [os, br].filter(Boolean).join(' · ');
 }
 
 async function listSessions(userId, currentToken) {

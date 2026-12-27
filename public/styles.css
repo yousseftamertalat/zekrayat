@@ -1293,6 +1293,9 @@ html[lang='ar'] .link-url { text-align: right; }
 /* The app invite at the foot of the account body: the same block as the rows
    above it, and the button itself carries the result of the tap. */
 .app-invite .row-mark { color: var(--accent); }
+/* In the drawer it sits above the scrolling body, right under the counts, so
+   it is there the moment the panel opens. */
+.drawer > .app-invite { margin: 2px 0 14px; padding-top: 0; border-top: 0; }
 .app-invite .block-btn { min-height: 44px; }
 .app-invite .block-btn.is-copied {
   border-color: rgba(72, 199, 142, 0.45);
