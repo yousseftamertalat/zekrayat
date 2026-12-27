@@ -3284,6 +3284,8 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   --accent-hover: #ff9077;
   --hover-1: rgba(255, 255, 255, 0.09);
   --hover-2: rgba(255, 255, 255, 0.06);
+  --shot-edge: rgba(255, 255, 255, 0.30);
+  --shot-hair: rgba(255, 255, 255, 0.30);
   --p-lift-hover: 0 40px 84px -34px rgba(0, 0, 0, 1), inset 0 1px 0 rgba(214, 204, 255, 0.18),
     inset 0 0 0 1px rgba(198, 186, 255, 0.34);
 }
@@ -3293,6 +3295,8 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   --accent-hover: #b53c22;
   --hover-1: rgba(28, 22, 18, 0.075);
   --hover-2: rgba(28, 22, 18, 0.055);
+  --shot-edge: rgba(28, 22, 18, 0.30);
+  --shot-hair: rgba(28, 22, 18, 0.26);
   --p-lift-hover: 0 36px 72px -28px rgba(56, 42, 78, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.95),
     inset 0 0 0 1px rgba(28, 22, 18, 0.30);
 }
@@ -3316,8 +3320,8 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   /* A photo answers the way a tile does: the frame lifts, the hairline inside
      it brightens, and the photo takes the same 3% that a tile's photo already
      took. Same gesture in both places, and no new timing of its own. */
-  .shot:hover .shot-media { border-color: var(--line-strong); }
-  .shot:hover .shot-media::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20); }
+  .shot:hover .shot-media { border-color: var(--shot-edge); }
+  .shot:hover .shot-media::after { box-shadow: inset 0 0 0 1px var(--shot-hair); }
   .shot:hover .shot-media img.loaded { transform: scale(1.03); }
 
   /* tabs */
