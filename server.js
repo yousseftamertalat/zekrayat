@@ -395,7 +395,7 @@ app.delete('/api/sessions/:sid', requireUser, wrap(async (req, res) => {
 /* ------------------------------------------------------------------- albums */
 
 const albumFields = `
-  a.id, a.name, a.description, a.created_at, a.owner_id,
+  a.id, a.name, a.description, a.created_at, a.owner_id, a.cover_blur,
   (SELECT COUNT(*) FROM album_members m2 WHERE m2.album_id = a.id) AS member_count,
   (SELECT COUNT(*) FROM photos p WHERE p.album_id = a.id) AS photo_count,
   (SELECT p.id FROM photos p WHERE p.album_id = a.id ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS cover_id,
@@ -413,6 +413,8 @@ function shapeAlbum(row) {
     member_count: Number(row.member_count),
     photo_count: Number(row.photo_count),
     owner_name: row.owner_name,
+    // 1 while the album hides its cover: blurred everywhere it is shown
+    cover_blur: Number(row.cover_blur) ? 1 : 0,
     cover_url: row.cover_stamp
       ? `/api/albums/${Number(row.id)}/cover?v=${encodeURIComponent(row.cover_stamp)}`
       : row.cover_id
@@ -713,6 +715,7 @@ app.post('/api/join/:token', requireUser, requireVerified, wrap(async (req, res)
 const inviteFields = `
   i.album_id, i.created_at, i.email,
   a.name AS album_name,
+  a.cover_blur,
   u.name AS owner_name,
   (SELECT COUNT(*) FROM photos p WHERE p.album_id = i.album_id) AS photo_count,
   (SELECT p.id FROM photos p WHERE p.album_id = i.album_id ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS cover_id
@@ -736,6 +739,7 @@ app.get('/api/invites', requireUser, wrap(async (req, res) => {
       owner_name: row.owner_name,
       photo_count: Number(row.photo_count),
       created_at: row.created_at,
+      cover_blur: Number(row.cover_blur) ? 1 : 0,
       cover_url: row.cover_stamp ? `/api/invites/${Number(row.album_id)}/cover` : row.cover_id ? `/api/invites/${Number(row.album_id)}/cover` : null,
     })),
   });
@@ -931,6 +935,20 @@ app.post('/api/albums/:id/cover', requireUser, uploadGuard('cover', 20), coverUp
     [Number(album.id), clean.mime, clean.data.length, clean.data, stamp, req.user.id],
   );
   res.json({ ok: true, cover_url: `/api/albums/${Number(album.id)}/cover?v=${encodeURIComponent(stamp)}` });
+}));
+
+/* Hiding the cover is the owner's call, like the cover itself. It is stored on
+   the album, so it is still on the next time the app opens, on any device. */
+app.post('/api/albums/:id/cover-blur', requireUser, wrap(async (req, res) => {
+  const album = await loadAlbum(req, res);
+  if (!album) return;
+  if (Number(album.owner_id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: 'تمويه الغلاف بيتظبط من صاحب الألبوم بس.', code: 'NOT_OWNER' });
+  }
+  const raw = req.body ? req.body.blur : undefined;
+  const on = raw === true || raw === 1 || raw === '1' || raw === 'true' ? 1 : 0;
+  await run('UPDATE albums SET cover_blur = ? WHERE id = ?', [on, Number(album.id)]);
+  res.json({ ok: true, cover_blur: on });
 }));
 
 app.delete('/api/albums/:id/cover', requireUser, wrap(async (req, res) => {

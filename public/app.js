@@ -134,6 +134,7 @@ const ICONS = {
   share: '<path d="M12 15V3"/><path d="m8 7 4-4 4 4"/><path d="M5 12v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/>',
   link: '<path d="M10.5 13.5a3.5 3.5 0 0 0 5 0l2.5-2.5a3.5 3.5 0 0 0-5-5l-1 1"/><path d="M13.5 10.5a3.5 3.5 0 0 0-5 0L6 13a3.5 3.5 0 0 0 5 5l1-1"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
 };
 
 function icon(name, cls = '') {
@@ -324,6 +325,11 @@ function coverInitial(name) {
   return first && !/\s/.test(first) ? first : '';
 }
 
+/** The mark that says the blur is on purpose: a small lock on the cover. */
+function coverLock(label) {
+  return `<span class="cover-lock">${icon('lock', 'sm')}${label ? `<span>${esc(label)}</span>` : ''}</span>`;
+}
+
 function albumCard(album) {
   const meta = [
     countLabel(album.photo_count, 'photo'),
@@ -333,10 +339,11 @@ function albumCard(album) {
 
   return `
     <a class="card" href="#/albums/${album.id}">
-      <div class="card-media"${album.cover_url && coverInitial(album.name) ? ` data-initial="${esc(coverInitial(album.name))}"` : ''}>
+      <div class="card-media${album.cover_url && album.cover_blur ? ' cover-blur' : ''}"${album.cover_url && coverInitial(album.name) ? ` data-initial="${esc(coverInitial(album.name))}"` : ''}>
         ${album.cover_url
           ? `<img src="${esc(album.cover_url)}" alt="${esc(album.name)}" data-img />`
           : `<span class="placeholder">${icon('images', 'lg')}</span>`}
+        ${album.cover_url && album.cover_blur ? coverLock() : ''}
         ${album.photo_count ? `<span class="count">${icon('images', 'sm')} ${AR(album.photo_count)}</span>` : ''}
       </div>
       <div class="card-body">
@@ -478,8 +485,9 @@ function viewAlbum() {
 
         <div class="album-head${hasCover ? ' has-cover' : ''}">
         ${hasCover ? `
-          <div class="album-cover${state.coverFresh ? ' is-fresh' : ''}">
+          <div class="album-cover${state.coverFresh ? ' is-fresh' : ''}${album.cover_blur ? ' cover-blur' : ''}">
             <img src="${esc(album.cover_url)}" alt="" data-img />
+            ${album.cover_blur ? coverLock(t('cover.blurOnCover')) : ''}
           </div>` : ''}
 
         <header class="album-hero">
@@ -943,8 +951,9 @@ function sheetConfirm() {
 function inviteRow(invite) {
   return `
     <div class="invite-row">
-      <div class="invite-cover">
+      <div class="invite-cover${invite.cover_url && invite.cover_blur ? ' cover-blur' : ''}">
         ${invite.cover_url ? `<img src="${esc(invite.cover_url)}" alt="" />` : icon('images', 'sm')}
+        ${invite.cover_url && invite.cover_blur ? `<span class="cover-lock">${icon('lock', 'sm')}</span>` : ''}
       </div>
       <div class="invite-copy">
         <strong>${esc(invite.album_name)}</strong>
@@ -1226,6 +1235,9 @@ function sheetAlbumMenu() {
         <button class="menu-row" type="button" data-action="reset-cover">
           ${icon('camera', 'sm')}<span>${t('cover.reset')}</span>
         </button>` : ''}
+        <button class="menu-row" type="button" data-action="toggle-cover-blur" aria-pressed="${album.cover_blur ? 'true' : 'false'}">
+          ${icon('lock', 'sm')}<span>${t('cover.blur')}</span><span class="switch" aria-hidden="true"></span>
+        </button>
         <button class="menu-row danger" type="button" data-action="delete-album">
           ${icon('trash', 'sm')}<span>${t('album.delete')}</span>
         </button>
@@ -2615,6 +2627,27 @@ document.addEventListener('click', async (event) => {
         // moment the sheet closes instead of coming back on the next reload.
         await loadAlbum(albumId);
         toast(t('cover.resetDone'));
+      } catch (error) {
+        toast(error.message);
+      }
+      return;
+    }
+
+    case 'toggle-cover-blur': {
+      const albumId = state.album.album.id;
+      const next = state.album.album.cover_blur ? 0 : 1;
+      try {
+        await api(`/api/albums/${albumId}/cover-blur`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ blur: Boolean(next) }),
+        });
+        state.album.album.cover_blur = next;
+        const card = state.albums.find((a) => a.id === albumId);
+        if (card) card.cover_blur = next;
+        state.sheet = { type: 'album-menu' };
+        render();
+        toast(next ? t('cover.blurOn') : t('cover.blurOff'));
       } catch (error) {
         toast(error.message);
       }

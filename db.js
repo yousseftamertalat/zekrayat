@@ -139,6 +139,10 @@ async function init() {
     'ALTER TABLE sessions ADD COLUMN sid TEXT',
     'ALTER TABLE sessions ADD COLUMN last_seen TEXT',
     'ALTER TABLE sessions ADD COLUMN user_agent TEXT',
+    // An album can hide its own cover: blurred on every surface where the album
+    // is shown, so somebody holding the phone cannot see the family photos on
+    // its face. A setting of the album, so it survives closing the app.
+    'ALTER TABLE albums ADD COLUMN cover_blur INTEGER NOT NULL DEFAULT 0',
   ]) {
     try {
       await client.execute(statement);
