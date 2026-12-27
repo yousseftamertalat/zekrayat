@@ -67,11 +67,57 @@ before(async () => {
   await signup('Owner', 'owner@example.com', '10.31.0.1');
   await signup('Friend', 'friend@example.com', '10.31.0.2');
   await signup('Second', 'second@example.com', '10.31.0.3');
+  await signup('Boosted', 'boosted@example.com', '10.31.0.4');
 });
 
 after(() => {
   if (server) server.kill();
   fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('the cap holds for a normal account and lifts for a flagged one', async () => {
+  // a normal account: five live links, the sixth refused with a clear code
+  const capped = await newAlbum('Second', 'Capped');
+  for (let i = 0; i < 5; i += 1) {
+    const made = await call(`/api/albums/${capped}/invite-links`, { method: 'POST', who: 'Second' });
+    assert.equal(made.status, 201);
+  }
+  const over = await call(`/api/albums/${capped}/invite-links`, { method: 'POST', who: 'Second' });
+  assert.equal(over.status, 429);
+  const refused = await over.json();
+  assert.equal(refused.code, 'INVITE_QUOTA');
+  assert.equal(refused.remaining, 0);
+
+  const before = await (await call(`/api/albums/${capped}/invite-links`, { who: 'Second' })).json();
+  assert.equal(before.quota, 5);
+  assert.equal(before.remaining, 0);
+  assert.equal(before.unlimited, false);
+
+  // the flag lives on the account row, so granting it is a data change
+  const { createClient } = require('@libsql/client');
+  const client = createClient({ url: 'file:' + path.join(dataDir, 'moments.db') });
+  await client.execute({ sql: 'UPDATE users SET unlimited_invites = 1 WHERE email = ?', args: ['boosted@example.com'] });
+  client.close();
+
+  const albumId = await newAlbum('Boosted', 'Unlimited');
+  for (let i = 0; i < 8; i += 1) {
+    const made = await call(`/api/albums/${albumId}/invite-links`, { method: 'POST', who: 'Boosted' });
+    assert.equal(made.status, 201, 'a flagged account is never refused');
+    const body = await made.json();
+    assert.equal(body.unlimited, true);
+    assert.equal(body.quota, null, 'no number the server does not enforce');
+    assert.equal(body.remaining, null);
+  }
+
+  const after = await (await call(`/api/albums/${albumId}/invite-links`, { who: 'Boosted' })).json();
+  assert.equal(after.unlimited, true);
+  assert.equal(after.quota, null);
+  assert.equal(after.remaining, null);
+  assert.equal(after.links.length, 8, 'every link it made is still listed');
+
+  // and the cap still holds for the account that was not flagged
+  const stillCapped = await call(`/api/albums/${capped}/invite-links`, { method: 'POST', who: 'Second' });
+  assert.equal(stillCapped.status, 429);
 });
 
 test('a link lets one person in, and the album appears for them', async () => {

@@ -482,14 +482,17 @@ function sheetNewAlbum() {
 function sheetInvite() {
   const { members = [] } = state.album || {};
   const links = state.links || { links: [], remaining: null, quota: 5, expires_in_days: 7 };
+  const unlimited = Boolean(links.unlimited);
   const total = links.quota || 5;
-  const remaining = links.remaining === null || links.remaining === undefined ? null : links.remaining;
+  const remaining = unlimited ? null : (links.remaining === null || links.remaining === undefined ? null : links.remaining);
   const days = links.expires_in_days || 7;
-  const quotaLabel = remaining === null
-    ? ''
-    : remaining === 1
-      ? t('invite.leftOne', { total: AR(total) })
-      : t('invite.left', { n: AR(remaining), total: AR(total) });
+  const quotaLabel = unlimited
+    ? t('invite.unlimited')
+    : remaining === null
+      ? ''
+      : remaining === 1
+        ? t('invite.leftOne', { total: AR(total) })
+        : t('invite.left', { n: AR(remaining), total: AR(total) });
 
   return `
     <div class="scrim" data-action="close-sheet"></div>
@@ -506,11 +509,11 @@ function sheetInvite() {
         <span class="invite-days">${t('invite.expires', { days: AR(days) })}</span>
       </div>
 
-      <button class="btn btn-primary invite-make" data-action="new-invite-link" ${remaining === 0 ? 'disabled' : ''}>
+      <button class="btn btn-primary invite-make" data-action="new-invite-link" ${!unlimited && remaining === 0 ? 'disabled' : ''}>
         ${icon('plus', 'sm')} ${t('invite.new')}
       </button>
-      <p class="invite-count ${remaining === 0 ? 'is-full' : ''}">
-        ${remaining === 0 ? t('invite.quotaFull', { total: AR(total) }) : quotaLabel}
+      <p class="invite-count ${!unlimited && remaining === 0 ? 'is-full' : ''}">
+        ${!unlimited && remaining === 0 ? t('invite.quotaFull', { total: AR(total) }) : quotaLabel}
       </p>
 
       <p class="section-label" style="margin:20px 0 4px">${t('invite.links')}</p>
@@ -1115,6 +1118,10 @@ function hydrateImages(scope) {
 }
 
 function render() {
+  // A note about a failed confirmation must not outlive the confirmation: once
+  // the account is verified, it goes away wherever the news came from.
+  if (state.emailVerified) showVerifyNote(null);
+
   renderApp();
   renderOverlay();
 }

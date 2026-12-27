@@ -534,10 +534,14 @@ app.get('/api/albums/:id/invite-links', requireUser, wrap(async (req, res) => {
     `SELECT token, expires_at FROM invite_links WHERE ${liveLinkWhere} ORDER BY created_at DESC`,
     [album.id, req.user.id, now()],
   );
+  const unlimited = Boolean(req.user.unlimited_invites);
   res.json({
     links: rows.map((row) => shapeLink(req, row)),
-    quota: INVITE_LINKS_PER_MEMBER,
-    remaining: Math.max(0, INVITE_LINKS_PER_MEMBER - rows.length),
+    // An uncapped account gets no number at all: a quota the server does not
+    // enforce would be a number that lies.
+    quota: unlimited ? null : INVITE_LINKS_PER_MEMBER,
+    remaining: unlimited ? null : Math.max(0, INVITE_LINKS_PER_MEMBER - rows.length),
+    unlimited,
     expires_in_days: INVITE_LINK_DAYS,
   });
 }));
@@ -546,9 +550,10 @@ app.post('/api/albums/:id/invite-links', requireUser, wrap(async (req, res) => {
   const album = await loadAlbum(req, res);
   if (!album) return;
 
+  const unlimited = Boolean(req.user.unlimited_invites);
   const live = await get(`SELECT COUNT(*) AS n FROM invite_links WHERE ${liveLinkWhere}`, [album.id, req.user.id, now()]);
   const used = Number(live.n);
-  if (used >= INVITE_LINKS_PER_MEMBER) {
+  if (!unlimited && used >= INVITE_LINKS_PER_MEMBER) {
     return res.status(429).json({
       error: `معاك ${INVITE_LINKS_PER_MEMBER} لينكات شغالة خلاص. الغي واحد أو استنى واحد يتستخدم.`,
       code: 'INVITE_QUOTA',
@@ -565,8 +570,9 @@ app.post('/api/albums/:id/invite-links', requireUser, wrap(async (req, res) => {
 
   res.status(201).json({
     link: shapeLink(req, { token, expires_at: expiresAt }),
-    quota: INVITE_LINKS_PER_MEMBER,
-    remaining: Math.max(0, INVITE_LINKS_PER_MEMBER - used - 1),
+    quota: unlimited ? null : INVITE_LINKS_PER_MEMBER,
+    remaining: unlimited ? null : Math.max(0, INVITE_LINKS_PER_MEMBER - used - 1),
+    unlimited,
     expires_in_days: INVITE_LINK_DAYS,
   });
 }));

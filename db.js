@@ -125,6 +125,10 @@ async function init() {
     'ALTER TABLE users ADD COLUMN avatar_mime TEXT',
     'ALTER TABLE users ADD COLUMN avatar_data BLOB',
     'ALTER TABLE users ADD COLUMN avatar_updated_at TEXT',
+    // Some accounts are trusted with more invitations than the default cap. It
+    // is a flag on the account, not an email in the code, so granting it later
+    // is a data change rather than a deploy.
+    'ALTER TABLE users ADD COLUMN unlimited_invites INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE sessions ADD COLUMN sid TEXT',
     'ALTER TABLE sessions ADD COLUMN last_seen TEXT',
     'ALTER TABLE sessions ADD COLUMN user_agent TEXT',
