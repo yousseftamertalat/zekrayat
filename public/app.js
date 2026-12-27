@@ -307,6 +307,12 @@ function countLabel(n, kind) {
   return Number(n) === 1 ? t(one) : t(many, { n: AR(n) });
 }
 
+/** Arabic says the plural word for any number; English does not ("1 albums"). */
+function tileWord(n, many, one) {
+  if (lang !== 'ar' && Number(n) === 1) return t(one);
+  return t(many);
+}
+
 function albumCard(album) {
   const meta = [
     countLabel(album.photo_count, 'photo'),
@@ -700,7 +706,7 @@ function drawerAccount() {
   const photos = albums.reduce((total, album) => total + (Number(album.photo_count) || 0), 0);
   return `
     <div class="scrim drawer-scrim" data-action="close-drawer"></div>
-    <aside class="drawer" role="dialog" aria-modal="true" aria-label="${t('sheet.account.title')}">
+    <aside class="drawer${drawerSettled ? ' is-open' : ''}" role="dialog" aria-modal="true" aria-label="${t('sheet.account.title')}">
       <div class="drawer-head">
         ${avatarHtml(user, 'lg')}
         <div class="who">
@@ -710,8 +716,8 @@ function drawerAccount() {
         <button class="btn-icon sm" data-action="close-drawer" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
       </div>
       <div class="drawer-counts">
-        <div class="count"><b>${AR(albums.length)}</b><span>${t('drawer.albums')}</span></div>
-        <div class="count"><b>${AR(photos)}</b><span>${t('drawer.photos')}</span></div>
+        <div class="count"><b>${AR(albums.length)}</b><span>${tileWord(albums.length, 'drawer.albums', 'drawer.albumOne')}</span></div>
+        <div class="count"><b>${AR(photos)}</b><span>${tileWord(photos, 'drawer.photos', 'drawer.photoOne')}</span></div>
       </div>
       <div class="drawer-body">
         ${accountBody()}
@@ -772,10 +778,18 @@ function sessionsBlock() {
           </span>
           ${s.current || !s.id ? '' : `<button class="btn-icon sm" data-action="revoke-session" data-sid="${esc(s.id)}" aria-label="${t('sessions.revoke')}">${icon('close', 'sm')}</button>`}
         </li>`).join('');
+  let body;
+  if (list === null) body = rows;
+  else if (state.sessionsError) {
+    // A list that failed is not a list that is still coming: say which.
+    body = `<p class="account-muted">${t('sessions.error')}</p>
+      <button class="btn btn-quiet sm block-btn" data-action="reload-sessions">${t('sessions.retry')}</button>`;
+  } else if (!list.length) body = `<p class="account-muted">${t('sessions.empty')}</p>`;
+  else body = `<ul class="session-list">${rows}</ul>`;
   return `
     <div class="account-block">
       <h3>${t('sessions.title')}</h3>
-      ${list === null ? rows : `<ul class="session-list">${rows}</ul>`}
+      ${body}
       ${list && list.length > 1 ? `<button class="btn btn-quiet sm block-btn" data-action="revoke-others">${t('sessions.signOutOthers')}</button>` : ''}
     </div>`;
 }
@@ -784,10 +798,16 @@ async function loadSessions() {
   try {
     const { sessions } = await api('/api/sessions');
     state.sessions = Array.isArray(sessions) ? sessions : [];
+    state.sessionsError = false;
   } catch {
     state.sessions = [];
+    state.sessionsError = true;
   }
-  if (state.sheet && state.sheet.type === 'account') renderOverlay();
+  // The drawer and the account sheet are the same body, so either one may be the
+  // surface that is waiting for this list. Not while a drag is in flight: that
+  // would replace the panel under the finger.
+  if (drawerDrag && drawerDrag.active) { sessionsPendingRender = true; return; }
+  if (state.drawer || (state.sheet && state.sheet.type === 'account')) renderOverlay();
 }
 
 function installRow() {
@@ -1196,6 +1216,10 @@ let drawerDrag = null;
 // gesture, not to the person asking for the account sheet, so it is dropped
 // (see the click guard below).
 let swallowClickAt = 0;
+// The panel has finished sliding in. A re-render while it is open (the device
+// list arriving, for one) must not put it back off screen.
+let drawerSettled = false;
+let sessionsPendingRender = false;
 function swallowGestureClick() { swallowClickAt = performance.now(); }
 
 function drawerOpensLeft() {
@@ -1223,8 +1247,10 @@ function openDrawer() {
   renderOverlay();
   const panel = drawerPanel();
   if (panel) panel.classList.add('is-open');
+  drawerSettled = true;
   const opener = document.querySelector('[data-action="account"]');
   if (opener) opener.setAttribute('aria-expanded', 'true');
+  if (state.sessions === null) loadSessions();
   // the back button closes it, like every other panel that covers the page
   if (!(history.state && history.state.zkDrawer)) {
     try { history.pushState({ zkDrawer: true }, '', location.href); } catch { /* history is not always writable */ }
@@ -1238,7 +1264,7 @@ function closeDrawer({ fromHistory = false } = {}) {
   if (opener) opener.setAttribute('aria-expanded', 'false');
   const panel = drawerPanel();
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finish = () => { drawerDrag = null; renderOverlay(); };
+  const finish = () => { drawerDrag = null; drawerSettled = false; renderOverlay(); };
   if (panel && !calm) {
     panel.classList.remove('is-dragging');
     panel.classList.remove('is-open');
@@ -1323,6 +1349,7 @@ document.addEventListener('pointermove', (event) => {
 /* The panel goes away without a performance: a drag that changed its mind
    leaves nothing half-open to snap back from. */
 function discardDrawer() {
+  drawerSettled = false;
   const opener = document.querySelector('[data-action="account"]');
   if (opener) opener.setAttribute('aria-expanded', 'false');
   state.drawer = false;
@@ -1362,7 +1389,11 @@ function endDrawerDrag(event) {
     // flick that has clearly started. Anything less is a change of mind, and it
     // is dropped at once instead of bouncing back into view.
     const opens = event.type !== 'pointercancel' && (travelled >= 0.15 || (speed >= 0.25 && travelled >= 0.05));
-    if (opens) { settleDrawerOpen(); swallowGestureClick(); } else { discardDrawer(); }
+    if (opens) {
+      settleDrawerOpen();
+      swallowGestureClick();
+      if (sessionsPendingRender) { sessionsPendingRender = false; renderOverlay(); }
+    } else { discardDrawer(); }
     return;
   }
 
@@ -2305,6 +2336,13 @@ document.addEventListener('click', async (event) => {
     case 'set-lang':
       setLang(target.dataset.value);
       render();
+      return;
+
+    case 'reload-sessions':
+      state.sessions = null;
+      state.sessionsError = false;
+      renderOverlay();
+      loadSessions();
       return;
 
     case 'share-app': {
