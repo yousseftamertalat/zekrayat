@@ -1299,7 +1299,11 @@ body.offline #app { padding-top: 34px; }
   transition: background var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
 }
 .lightbox-nav:hover { background: rgba(40, 40, 46, 0.85); }
-.lightbox-nav[disabled] { opacity: 0.25; cursor: default; }
+/* A disabled arrow is gone, not a ghost: at 0.25 opacity the dark chevron on
+   white glass vanished in light while the white one still showed in dark, so
+   the same control read as two different things. An album at its first or last
+   photo simply has no arrow on that side. */
+.lightbox-nav[disabled] { opacity: 0; visibility: hidden; cursor: default; }
 .lightbox-nav.prev { inset-inline-end: 10px; }
 .lightbox-nav.next { inset-inline-start: 10px; }
 
