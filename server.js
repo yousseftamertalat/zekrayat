@@ -337,14 +337,21 @@ app.post('/api/auth/verify/send', requireUser, wrap(async (req, res) => {
 
 app.get('/api/auth/verify/:token', wrap(async (req, res) => {
   const token = String(req.params.token);
-  const row = await get('SELECT token, user_id, expires_at, used_at FROM email_verifications WHERE token = ?', [token]);
-  const dead = !row || row.used_at || new Date(row.expires_at).getTime() < Date.now();
-  if (!dead) {
-    await run('UPDATE email_verifications SET used_at = ? WHERE token = ? AND used_at IS NULL', [now(), token]);
+  const row = await get('SELECT token, user_id, expires_at FROM email_verifications WHERE token = ?', [token]);
+  const alive = Boolean(row) && new Date(row.expires_at).getTime() > Date.now();
+
+  // The letter's own path touches the link before the person does: the phone's
+  // mail app and the sending relay both fetch it while rendering or scanning.
+  // That fetch is a confirmation like any other, so the person who taps second
+  // must still land on the confirmed page. Confirming is therefore repeatable
+  // inside the token's own 24 hours and never after it. The row is bound to the
+  // account that asked for the letter, so a repeat can only ever confirm that
+  // same address, and an unknown or expired token still says nothing about
+  // whose it was.
+  if (alive) {
+    await run('UPDATE email_verifications SET used_at = COALESCE(used_at, ?) WHERE token = ?', [now(), token]);
   }
-  // Always the same landing page: the address in the bar says nothing about
-  // whether the token existed.
-  res.redirect(302, dead ? '/?verify=expired' : '/?verify=ok');
+  res.redirect(302, alive ? '/?verify=ok' : '/?verify=expired');
 }));
 
 /* ------------------------------------------- password and open sessions */
@@ -616,13 +623,19 @@ app.get('/api/join/:token', wrap(async (req, res) => {
     [String(req.params.token)],
   );
 
+  // A link the person already used is still their link: opening it again, or
+  // having the mail app open it for them, must not read as a dead invitation.
+  // Anyone else holding it sees the same used-up answer as before.
+  const mine = Boolean(row && row.used_by && req.user && Number(row.used_by) === Number(req.user.id));
+
   if (!row) return res.status(404).json({ valid: false, code: 'INVITE_NOT_FOUND' });
   if (row.revoked_at) return res.status(410).json({ valid: false, code: 'INVITE_REVOKED' });
-  if (row.used_by) return res.status(410).json({ valid: false, code: 'INVITE_USED' });
-  if (new Date(row.expires_at).getTime() < Date.now()) return res.status(410).json({ valid: false, code: 'INVITE_EXPIRED' });
+  if (row.used_by && !mine) return res.status(410).json({ valid: false, code: 'INVITE_USED' });
+  if (!row.used_by && new Date(row.expires_at).getTime() < Date.now()) return res.status(410).json({ valid: false, code: 'INVITE_EXPIRED' });
 
   res.json({
     valid: true,
+    joined: mine,
     album_id: Number(row.album_id),
     album_name: row.album_name,
     owner_name: row.owner_name,
@@ -639,7 +652,9 @@ app.get('/api/join/:token/cover', wrap(async (req, res) => {
   const row = await get('SELECT album_id, expires_at, used_by, revoked_at FROM invite_links WHERE token = ?', [
     String(req.params.token),
   ]);
-  if (!row || row.revoked_at || row.used_by || new Date(row.expires_at).getTime() < Date.now()) {
+  const mine = Boolean(row && row.used_by && req.user && Number(row.used_by) === Number(req.user.id));
+  const dead = !row || row.revoked_at || (row.used_by && !mine) || (!row.used_by && new Date(row.expires_at).getTime() < Date.now());
+  if (dead) {
     return res.status(404).json({ error: 'مفيش صورة.', code: 'PHOTO_NOT_FOUND' });
   }
   const cover = await get('SELECT mime_type, data FROM album_covers WHERE album_id = ?', [Number(row.album_id)]);
@@ -659,6 +674,17 @@ app.post('/api/join/:token', requireUser, requireVerified, wrap(async (req, res)
   const row = await get('SELECT token, album_id, expires_at, used_by, revoked_at FROM invite_links WHERE token = ?', [token]);
   if (!row) return res.status(404).json({ error: 'اللينك مش موجود.', code: 'INVITE_NOT_FOUND' });
   if (row.revoked_at) return res.status(410).json({ error: 'اللينك ده اتلغى.', code: 'INVITE_REVOKED' });
+
+  // Their own link, already used by them: the same join, said again. Pressing
+  // the button twice, or opening the link from the mail app and then from the
+  // page, must not turn into "this link was used up" for the person who used it.
+  if (row.used_by && Number(row.used_by) === req.user.id) {
+    await run(
+      'INSERT INTO album_members (album_id, user_id, role, joined_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+      [Number(row.album_id), req.user.id, 'member', now()],
+    );
+    return res.json({ ok: true, already: true, album_id: Number(row.album_id) });
+  }
   if (row.used_by) return res.status(410).json({ error: 'اللينك ده اتستخدم خلاص.', code: 'INVITE_USED' });
   if (new Date(row.expires_at).getTime() < Date.now()) {
     return res.status(410).json({ error: 'اللينك ده انتهت صلاحيته.', code: 'INVITE_EXPIRED' });

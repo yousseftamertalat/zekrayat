@@ -131,8 +131,11 @@ test('signup, album, invite, upload, gallery', async () => {
   assert.equal(afterAccept.albums.length, 1);
   assert.equal(afterAccept.albums[0].name, 'دفعة 2026');
 
+  // the same person pressing the same link again is the same join, not a dead
+  // link: the mail app often opens it before they do
   const secondTry = await fetch(`${BASE}/api/join/${inviteToken}`, { method: 'POST', headers: { cookie: friendCookie } });
-  assert.equal(secondTry.status, 410, 'a link works once');
+  assert.equal(secondTry.status, 200, 'the person who used the link can open it again');
+  assert.equal((await secondTry.json()).already, true);
 
   // declining leaves them out, and a declined invite never becomes a membership
   const second = await json('/api/auth/signup', {

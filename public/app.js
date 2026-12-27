@@ -1918,6 +1918,38 @@ function showVerifyNote(kind) {
   el.hidden = false;
 }
 
+/**
+ * Landing back from a confirmation link. The account is the authority here, not
+ * the query string: the phone's mail app and the sending relay both fetch a
+ * letter's link before the person taps it, so a link that looks spent can be
+ * the confirmation that already landed. Ask the account, then paint. Only an
+ * account that is genuinely unconfirmed hears that the link is used up, and it
+ * gets the button that sends a fresh one instead of being left stuck.
+ */
+async function settleVerify(landed) {
+  let me = null;
+  try {
+    me = await api('/api/me');
+  } catch {
+    /* offline: fall back to what the link said */
+  }
+  if (me) {
+    state.user = me.user || state.user;
+    state.emailVerified = Boolean(me.email_verified);
+    state.verificationRequired = Boolean(me.verification_required);
+  } else if (landed === 'ok') {
+    state.emailVerified = true;
+  }
+  render();
+  if (state.emailVerified) {
+    showVerifyNote(null);
+    toast(t('verify.done'));
+    return;
+  }
+  showVerifyNote('expired');
+  toast(t('verify.expired'));
+}
+
 async function boot() {
   try {
     const { user, limits, email_verified, verification_required } = await api('/api/me');
@@ -1936,25 +1968,7 @@ async function boot() {
   const landed = new URLSearchParams(location.search).get('verify');
   if (landed) {
     history.replaceState(null, '', location.pathname + location.hash);
-    if (landed === 'ok') {
-      // The database is the authority, not the query string: ask it, then
-      // repaint. Without the repaint the sheet kept showing "not confirmed"
-      // even though the confirmation had landed.
-      try {
-        const me = await api('/api/me');
-        state.user = me.user || state.user;
-        state.emailVerified = Boolean(me.email_verified);
-        state.verificationRequired = Boolean(me.verification_required);
-      } catch {
-        state.emailVerified = true;
-      }
-      render();
-      showVerifyNote(null);
-      toast(t('verify.done'));
-    } else {
-      showVerifyNote('expired');
-      toast(t('verify.expired'));
-    }
+    await settleVerify(landed);
   }
 
   const firstVisit = state.user && !localStorage.getItem(`zk.welcome.${state.user.id}`);
@@ -2045,7 +2059,9 @@ function viewJoin() {
           ${countLabel(join.photo_count, 'photo')} · ${countLabel(join.member_count, 'member')}
         </p>
         ${state.user
-          ? `<button class="btn btn-primary join-cta" data-action="join-accept">${t('join.cta')}</button>`
+          ? join.joined
+            ? `<a class="btn btn-primary join-cta" href="/#/albums/${join.album_id}">${t('join.open')}</a>`
+            : `<button class="btn btn-primary join-cta" data-action="join-accept">${t('join.cta')}</button>`
           : `<button class="btn btn-primary join-cta" data-action="join-auth">${t('join.needAccount')}</button>`}
       </div>
     </div></main>

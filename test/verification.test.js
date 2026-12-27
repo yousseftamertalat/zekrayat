@@ -120,7 +120,7 @@ test('an unconfirmed account is not walled out of its own app', async () => {
   assert.equal(albumNow.res.status, 200);
 });
 
-test('a confirmation link works once and says nothing when it does not', async () => {
+test('the link still confirms when the mail path opened it before the person did', async () => {
   const who = jar();
   const made = await json(who, '/api/auth/signup', post({ name: 'تاني', email: 'second@example.com', password: PASSWORD }));
   assert.equal(made.res.status, 201);
@@ -128,12 +128,57 @@ test('a confirmation link works once and says nothing when it does not', async (
   const rows = await db.execute({ sql: 'SELECT token FROM email_verifications WHERE user_id = ? AND used_at IS NULL', args: [made.body.user.id] });
   const token = rows.rows[0].token;
 
-  const first = await call(who, `/api/auth/verify/${token}`);
-  assert.match(first.headers.get('location'), /verify=ok/);
-  const second = await call(who, `/api/auth/verify/${token}`);
-  assert.match(second.headers.get('location'), /verify=expired/);
+  // Gmail and the relay fetch the letter's link while rendering or scanning it.
+  const scanner = await call(jar(), `/api/auth/verify/${token}`);
+  assert.match(scanner.headers.get('location'), /verify=ok/);
+
+  // The person taps the same link a moment later: still a confirmation, not a
+  // dead link, and it must not send them off to ask for another one.
+  const human = await call(who, `/api/auth/verify/${token}`);
+  assert.match(human.headers.get('location'), /verify=ok/);
+  const me = await json(who, '/api/me');
+  assert.equal(me.body.email_verified, true);
+
   const nonsense = await call(who, '/api/auth/verify/not-a-real-token');
   assert.match(nonsense.headers.get('location'), /verify=expired/);
+});
+
+test('a confirmation link stops working when its own day is over', async () => {
+  const who = jar();
+  const made = await json(who, '/api/auth/signup', post({ name: 'متأخر', email: 'late@example.com', password: PASSWORD }));
+  assert.equal(made.res.status, 201);
+  await json(who, '/api/auth/verify/send', { method: 'POST' });
+  const rows = await db.execute({ sql: 'SELECT token FROM email_verifications WHERE user_id = ?', args: [made.body.user.id] });
+  const token = rows.rows[0].token;
+  await db.execute({
+    sql: 'UPDATE email_verifications SET expires_at = ? WHERE token = ?',
+    args: [new Date(Date.now() - 60 * 1000).toISOString(), token],
+  });
+
+  const late = await call(who, `/api/auth/verify/${token}`);
+  assert.match(late.headers.get('location'), /verify=expired/);
+  const me = await json(who, '/api/me');
+  assert.equal(me.body.email_verified, false);
+});
+
+test("one account's link never confirms another account", async () => {
+  const one = jar();
+  const two = jar();
+  const a = await json(one, '/api/auth/signup', post({ name: 'أحمد', email: 'first-link@example.com', password: PASSWORD }));
+  const b = await json(two, '/api/auth/signup', post({ name: 'بسنت', email: 'second-link@example.com', password: PASSWORD }));
+  assert.equal(a.res.status, 201);
+  assert.equal(b.res.status, 201);
+  await json(one, '/api/auth/verify/send', { method: 'POST' });
+  const rows = await db.execute({ sql: 'SELECT token FROM email_verifications WHERE user_id = ?', args: [a.body.user.id] });
+  const token = rows.rows[0].token;
+
+  // Hitting it, with or without the other account's cookie, confirms only the
+  // account that asked for the letter.
+  await call(two, `/api/auth/verify/${token}`);
+  const mine = await json(one, '/api/me');
+  const theirs = await json(two, '/api/me');
+  assert.equal(mine.body.email_verified, true);
+  assert.equal(theirs.body.email_verified, false);
 });
 
 test('a password shorter than twelve characters is refused', async () => {

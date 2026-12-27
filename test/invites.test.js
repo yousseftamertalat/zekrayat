@@ -158,6 +158,28 @@ test('the same link cannot be used twice', async () => {
   assert.equal(preview.status, 410);
 });
 
+test('the person who used a link can open it again', async () => {
+  const albumId = await newAlbum('Owner', 'Again');
+  const { link } = await (await call(`/api/albums/${albumId}/invite-links`, { method: 'POST', who: 'Owner' })).json();
+
+  assert.equal((await call(`/api/join/${link.token}`, { method: 'POST', who: 'Friend' })).status, 200);
+
+  // The mail app opens the link, then the person does: both land on the album,
+  // and neither reads as a dead invitation to the person who used it.
+  const preview = await call(`/api/join/${link.token}`, { who: 'Friend' });
+  assert.equal(preview.status, 200);
+  const seen = await preview.json();
+  assert.equal(seen.valid, true);
+  assert.equal(seen.joined, true);
+
+  const again = await call(`/api/join/${link.token}`, { method: 'POST', who: 'Friend' });
+  assert.equal(again.status, 200);
+  assert.equal((await again.json()).already, true);
+
+  // Someone else holding the same link still gets the used-up answer.
+  assert.equal((await call(`/api/join/${link.token}`, { method: 'POST', who: 'Second' })).status, 410);
+});
+
 test('a revoked link is dead immediately', async () => {
   const albumId = await newAlbum('Owner', 'Revoked');
   const { link } = await (await call(`/api/albums/${albumId}/invite-links`, { method: 'POST', who: 'Owner' })).json();
