@@ -2976,8 +2976,10 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   text-align: center;
 }
 .member-card-tier { font-size: var(--t-small); color: var(--text-3); }
-.member-card-tier.gold { color: #a8771f; }
-.member-card-tier.diamond { color: #5b8cbd; }
+/* Both tier colours were under 4.5:1 on the light sheet (3.41 and 3.06).
+   Darkened along the same hue so the line still reads gold and blue. */
+.member-card-tier.gold { color: #8a5f12; }
+.member-card-tier.diamond { color: #3a6a99; }
 [data-theme="dark"] .member-card-tier.gold { color: #e0b862; }
 [data-theme="dark"] .member-card-tier.diamond { color: #a8cdea; }
 .member-card-grant {
