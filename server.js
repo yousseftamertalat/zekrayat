@@ -233,7 +233,7 @@ app.post('/api/auth/signup', wrap(async (req, res) => {
 
   setSessionCookie(req, res, await createSession(userId, req.get('user-agent')));
   res.status(201).json({
-    user: { id: userId, name, email, avatar_url: null },
+    user: { id: userId, name, email, avatar_url: null, tier: 'none' },
     pendingInvites: Number(waiting.n),
   });
 }));
@@ -247,7 +247,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 
   const paused = Math.max(await throttle.lockRemaining(accountKey), await throttle.lockRemaining(ipKey));
 
-  const user = await get('SELECT id, name, email, password_hash, avatar_updated_at, premium FROM users WHERE email = ?', [email]);
+  const user = await get('SELECT id, name, email, password_hash, avatar_updated_at, tier FROM users WHERE email = ?', [email]);
   // Always run a verify, so an address that does not exist costs the same time
   // as one that does and nobody can map the accounts from the clock.
   const ok = await verifyPassword(password, user ? user.password_hash : DUMMY_HASH);
@@ -266,7 +266,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
         name: user.name,
         email: user.email,
         avatar_url: user.avatar_updated_at ? `/api/users/${Number(user.id)}/avatar?v=${encodeURIComponent(user.avatar_updated_at)}` : null,
-        premium: Number(user.premium) === 1,
+        tier: user.tier || 'none',
       },
     });
   }
@@ -468,7 +468,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
   if (!album) return;
 
   const members = await all(
-    `SELECT u.id, u.name, u.email, u.avatar_updated_at, u.premium, m.role, m.joined_at
+    `SELECT u.id, u.name, u.email, u.avatar_updated_at, u.tier, m.role, m.joined_at
      FROM album_members m JOIN users u ON u.id = m.user_id
      WHERE m.album_id = ?
      ORDER BY CASE m.role WHEN 'owner' THEN 0 ELSE 1 END, m.joined_at`,
@@ -478,7 +478,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
   const photos = await all(
     `SELECT p.id, p.original_name, p.mime_type, p.size, p.caption, p.created_at,
             u.id AS uploader_id, u.name AS uploader_name, u.avatar_updated_at AS uploader_avatar_at,
-            u.premium AS uploader_premium
+            u.tier AS uploader_tier
      FROM photos p JOIN users u ON u.id = p.user_id
      WHERE p.album_id = ?
      ORDER BY p.created_at DESC, p.id DESC`,
@@ -500,7 +500,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
       role: m.role,
       joined_at: m.joined_at,
       avatar_url: m.avatar_updated_at ? `/api/users/${Number(m.id)}/avatar?v=${encodeURIComponent(m.avatar_updated_at)}` : null,
-      premium: Number(m.premium) === 1,
+      tier: m.tier || 'none',
     })),
     invites,
     photos: photos.map((p) => ({
@@ -513,7 +513,7 @@ app.get('/api/albums/:id', requireUser, wrap(async (req, res) => {
       uploader_id: Number(p.uploader_id),
       uploader_name: p.uploader_name,
       uploader_avatar_url: p.uploader_avatar_at ? `/api/users/${Number(p.uploader_id)}/avatar?v=${encodeURIComponent(p.uploader_avatar_at)}` : null,
-      uploader_premium: Number(p.uploader_premium) === 1,
+      uploader_tier: p.uploader_tier || 'none',
     })),
   });
 }));
@@ -808,6 +808,62 @@ async function sharesAlbum(a, b) {
   );
   return Boolean(row);
 }
+
+/* ------------------------------------------------------------------- tiers */
+
+// The mark on an account: none, gold, diamond.
+//
+// Diamond is his alone. No endpoint anywhere writes it: the only code that
+// sets it is the migration that moved his row off the old flag, so it cannot be
+// granted, bought, requested or taken. Gold is his to hand out and take back.
+//
+// The authority lives here, not in the client: the caller's own row is read
+// from the database on every call and the request is refused unless that row
+// says diamond. Hiding the control is a courtesy to everyone else, not the
+// lock. A second account calling this directly gets a 403.
+const GRANTABLE_TIERS = ['gold', 'none'];
+
+app.post('/api/members/:id/tier', requireUser, wrap(async (req, res) => {
+  const target = Number(req.params.id);
+  const tier = String(req.body?.tier ?? '');
+
+  if (!GRANTABLE_TIERS.includes(tier)) {
+    return res.status(400).json({ error: 'الرتبة دي مش بتتوزع.', code: 'TIER_NOT_GRANTABLE' });
+  }
+  if (!Number.isInteger(target) || target <= 0) {
+    return res.status(400).json({ error: 'حساب مش معروف.', code: 'BAD_USER' });
+  }
+
+  // read fresh, never from the session copy: the session was made at sign-in
+  const me = await get('SELECT id, tier FROM users WHERE id = ?', [req.user.id]);
+  if (!me || me.tier !== 'diamond') {
+    return res.status(403).json({ error: 'الحاجة دي مش من حقك.', code: 'NOT_YOURS_TO_GIVE' });
+  }
+  if (Number(me.id) === target) {
+    return res.status(403).json({ error: 'رتبتك مش بتتغير من هنا.', code: 'CANNOT_CHANGE_SELF' });
+  }
+
+  const row = await get('SELECT id, tier FROM users WHERE id = ?', [target]);
+  if (!row) return res.status(404).json({ error: 'مفيش حساب بالرقم ده.', code: 'USER_NOT_FOUND' });
+  if ((row.tier || 'none') === 'diamond') {
+    // nobody's diamond is his to touch, including another one
+    return res.status(403).json({ error: 'الرتبة دي مش بتتغير.', code: 'TIER_LOCKED' });
+  }
+
+  // only people he actually shares an album with: an id alone is not a reason
+  const shares = await get(
+    `SELECT 1 AS ok FROM album_members a
+     JOIN album_members b ON b.album_id = a.album_id
+     WHERE a.user_id = ? AND b.user_id = ? LIMIT 1`,
+    [Number(me.id), target],
+  );
+  if (!shares) {
+    return res.status(403).json({ error: 'الحساب ده مش معاك في ألبوم.', code: 'NOT_A_MEMBER' });
+  }
+
+  await run('UPDATE users SET tier = ? WHERE id = ?', [tier, target]);
+  res.json({ ok: true, member: { id: target, tier } });
+}));
 
 app.get('/api/users/:id/avatar', requireUser, wrap(async (req, res) => {
   const id = Number(req.params.id);

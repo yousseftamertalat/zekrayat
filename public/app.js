@@ -20,6 +20,7 @@ const state = {
   drawer: false, // the account panel that comes in from the avatar's edge
   lightbox: null, // { index }
   crop: null, // { src, w, h, zoom, x, y } the photo being framed before it is saved
+  member: null, // { id } the profile card for one member, over whatever opened it
   files: [],
   busy: false,
   emailVerified: false,
@@ -36,13 +37,22 @@ const esc = (value) =>
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[ch]));
 
-/** The mark a premium account carries: a brilliant cut, cool and bright, the
- *  same stone as the frame he picked, drawn small enough to sit in a corner. */
+/** The stone a marked account carries: a brilliant cut, cool and bright for
+ *  diamond, warmed for gold. One shape, so the two tiers read as one family. */
 const GEM = `
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path class="gem-body" d="M7 3.4h10l4.2 6.1L12 21 2.8 9.5z" />
     <path class="gem-table" d="M7 3.4h10l2.1 3.1H4.9z" />
     <path class="gem-lines" d="M4.9 6.5h14.2M7 3.4l5 3.1 5-3.1M12 6.5V21" />
+  </svg>`;
+
+/** The gold tier's mark is its own symbol, not the stone in another metal: a
+ *  bullion bar at a slight angle, a bright top face over a warmer front. */
+const INGOT = `
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path class="bar-top" d="M6.6 8.6 9.4 4.8H21.4L18.6 8.6Z" />
+    <path class="bar-face" d="M6.6 8.6H18.6L20.6 19.2H4.4Z" />
+    <path class="bar-edge" d="M6.6 8.6H18.6" />
   </svg>`;
 
 const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperCase();
@@ -52,13 +62,14 @@ const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperC
 function avatarHtml(person, cls = '') {
   const name = (person && person.name) || '';
   const url = person && person.avatar_url;
-  // A premium account's photo wears a diamond bezel. The flag comes from the
-  // account row, so the frame follows the person everywhere, not one screen.
-  const premium = Boolean(person && (person.premium === true || Number(person.premium) === 1));
-  const classes = `avatar${cls ? ' ' + cls : ''}${premium ? ' premium' : ''}`;
-  // A premium account carries a small cut diamond in the corner of its photo,
-  // set beside the picture rather than drawn around it.
-  const badge = premium ? `<span class="avatar-badge" aria-hidden="true">${GEM}</span>` : '';
+  // The mark is a tier, not a flag: none, gold or diamond. Diamond is his alone
+  // and no screen can hand it out; gold is his to give. Both wear the same ring
+  // and the same corner stone, in a different metal.
+  const tier = ['gold', 'diamond'].includes(String((person && person.tier) || 'none'))
+    ? String(person.tier)
+    : 'none';
+  const classes = `avatar${cls ? ' ' + cls : ''}${tier === 'none' ? '' : ` marked ${tier}`}`;
+  const badge = tier === 'none' ? '' : `<span class="avatar-badge" aria-hidden="true">${tier === 'gold' ? INGOT : GEM}</span>`;
   // One wrapper owns the shape, the frame and the size; the photo or the
   // initial sits inside it. That way a frame can be drawn around either.
   const inner = url
@@ -393,7 +404,7 @@ function shot(photo, index) {
       <figcaption class="shot-body">
         ${photo.caption ? `<p class="shot-caption">${esc(photo.caption)}</p>` : ''}
         <div class="shot-meta">
-          ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, premium: photo.uploader_premium }, 'sm')}
+          ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, tier: photo.uploader_tier }, 'sm')}
           <span class="who">${esc(photo.uploader_name)}</span>
           <span class="sep">·</span>
           <span title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
@@ -554,7 +565,7 @@ function sheetInvite() {
         <p class="section-label" style="margin:22px 0 4px">${t('sheet.invite.inAlbum')}</p>
         <div class="member-list">
           ${members.map((m) => `
-            <div class="member-row">
+            <div class="member-row" role="button" tabindex="0" data-action="member" data-user="${Number(m.id)}">
               ${avatarHtml(m)}
               <div class="info">
                 <div class="name">${esc(m.name)}</div>
@@ -968,7 +979,7 @@ function lightbox() {
   return `
     <div class="lightbox" role="dialog" aria-modal="true" aria-label="${t('lightbox.open')}" data-lightbox>
       <div class="lightbox-bar">
-        ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, premium: photo.uploader_premium }, 'sm')}
+        ${avatarHtml({ name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, tier: photo.uploader_tier }, 'sm')}
         <div class="who">
           <span class="name">${esc(photo.uploader_name)}</span>
           <span class="when" title="${esc(fullDate(photo.created_at))}">${timeAgo(photo.created_at)}</span>
@@ -1255,6 +1266,48 @@ function endDrawerDrag(event) {
 document.addEventListener('pointerup', endDrawerDrag, { passive: true });
 document.addEventListener('pointercancel', endDrawerDrag, { passive: true });
 
+
+/* ------------------------------------------------------------ member card */
+
+const TIER_LABEL = { none: 'member.member', gold: 'member.gold', diamond: 'member.diamond' };
+const tierOf = (person) => {
+  const t = String((person && person.tier) || 'none');
+  return ['gold', 'diamond'].includes(t) ? t : 'none';
+};
+
+/** One member, small and quiet: their photo, their name, and what they are.
+ *  The gold control exists only for a diamond account looking at somebody else,
+ *  and the server checks that again before it writes anything. */
+function memberCard() {
+  const id = Number(state.member.id);
+  const members = (state.album && state.album.members) || [];
+  const person = members.find((m) => Number(m.id) === id);
+  if (!person) return '';
+  const tier = tierOf(person);
+  const iAmDiamond = tierOf(state.user) === 'diamond';
+  const canGrant = iAmDiamond && tier !== 'diamond' && Number(state.user.id) !== id;
+  const gold = tier === 'gold';
+  return `
+    <div class="scrim member-scrim" data-action="close-member"></div>
+    <section class="member-card" role="dialog" aria-modal="true" aria-label="${esc(person.name || '')}">
+      <div class="member-card-head">
+        ${avatarHtml(person, 'lg')}
+        <div class="member-card-name">${esc(person.name || '')}</div>
+        <div class="member-card-tier ${tier}">${t(TIER_LABEL[tier])}</div>
+      </div>
+      ${canGrant ? `
+        <div class="member-card-grant">
+          <button class="btn ${gold ? 'btn-outline' : 'btn-primary'}" data-action="member-gold" data-user="${id}" data-tier="${gold ? 'none' : 'gold'}">
+            ${gold ? t('member.takeGold') : t('member.giveGold')}
+          </button>
+          <p class="member-card-note">${t('member.goldNote')}</p>
+        </div>
+      ` : ''}
+      <button class="btn btn-quiet" data-action="close-member">${t('member.close')}</button>
+    </section>
+  `;
+}
+
 /* ------------------------------------------------------------------ crop */
 
 /** He frames his own photo: the circle is exactly what the avatar will show,
@@ -1455,6 +1508,7 @@ function renderOverlay() {
   if (state.lightbox) parts.push(lightbox());
   if (state.drawer) parts.push(drawerAccount());
   if (state.crop) parts.push(cropSheet());
+  if (state.member) parts.push(memberCard());
   if (state.sheet) {
     parts.push({
       'new-album': sheetNewAlbum,
@@ -1480,7 +1534,7 @@ function renderOverlay() {
     sheet.appendChild(body);
   });
 
-  const open = Boolean(state.lightbox || state.sheet || state.drawer || state.crop);
+  const open = Boolean(state.lightbox || state.sheet || state.drawer || state.crop || state.member);
   document.body.style.overflow = open ? 'hidden' : '';
 
   hydrateImages(overlay);
@@ -1853,7 +1907,7 @@ function stepPhoto(delta) {
   const bar = overlay.querySelector('.lightbox-bar .avatar');
   if (bar) {
     bar.outerHTML = avatarHtml(
-      { name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, premium: photo.uploader_premium },
+      { name: photo.uploader_name, avatar_url: photo.uploader_avatar_url, tier: photo.uploader_tier },
       'sm',
     );
   }
@@ -1895,6 +1949,40 @@ document.addEventListener('click', async (event) => {
       state.sheet = null;
       renderOverlay();
       return;
+
+    case 'member':
+      state.member = { id: Number(target.dataset.user) };
+      renderOverlay();
+      return;
+
+    case 'close-member':
+      if (event.target.closest('.member-card') && !event.target.closest('[data-action="close-member"]')) return;
+      state.member = null;
+      renderOverlay();
+      return;
+
+    case 'member-gold': {
+      const userId = Number(target.dataset.user);
+      const nextTier = String(target.dataset.tier || 'gold');
+      target.disabled = true;
+      try {
+        const result = await api(`/api/members/${userId}/tier`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tier: nextTier }),
+        });
+        const members = (state.album && state.album.members) || [];
+        const person = members.find((m) => Number(m.id) === userId);
+        if (person) person.tier = result.member.tier;
+        state.member = { id: userId };
+        renderOverlay();
+        toast(nextTier === 'gold' ? t('member.goldGiven') : t('member.goldTaken'));
+      } catch (error) {
+        target.disabled = false;
+        toast(error.message);
+      }
+      return;
+    }
 
     case 'crop-cancel':
       closeCrop();

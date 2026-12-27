@@ -133,6 +133,9 @@ async function init() {
     // photo appears. A flag on the row, for the same reason: granting it is a
     // data change, not a deploy.
     'ALTER TABLE users ADD COLUMN premium INTEGER NOT NULL DEFAULT 0',
+    // The mark on an account is a tier now, not a flag: none, gold or diamond.
+    // Diamond is his alone and no endpoint writes it; gold is his to hand out.
+    "ALTER TABLE users ADD COLUMN tier TEXT NOT NULL DEFAULT 'none'",
     'ALTER TABLE sessions ADD COLUMN sid TEXT',
     'ALTER TABLE sessions ADD COLUMN last_seen TEXT',
     'ALTER TABLE sessions ADD COLUMN user_agent TEXT',
@@ -143,6 +146,9 @@ async function init() {
       /* column already there */
     }
   }
+  // The old boolean becomes the top tier, so nothing that was already marked
+  // loses its mark when the column changes shape.
+  await client.execute("UPDATE users SET tier = 'diamond' WHERE premium = 1 AND tier = 'none'");
   await client.execute('CREATE INDEX IF NOT EXISTS invites_email ON invites(email, status)');
 
   // Login and signup counters. A table of their own so the throttle state is
