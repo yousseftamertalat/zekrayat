@@ -442,7 +442,7 @@ function viewAlbum() {
       <div class="shell view">
         ${albumTopBar(album, isOwner)}
 
-        ${album.cover_url ? `
+        ${album.cover_url && photos.length > 1 ? `
           <div class="album-cover${state.coverFresh ? ' is-fresh' : ''}">
             <img src="${esc(album.cover_url)}" alt="" data-img />
           </div>` : ''}

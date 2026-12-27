@@ -243,14 +243,17 @@ img { display: block; max-width: 100%; }
   padding: var(--ring-w);
   background: conic-gradient(
     from 210deg,
-    #f7fcff 0deg, #9dc0e2 58deg, #dcecfb 120deg,
-    #74a2cc 190deg, #f2faff 250deg, #8fb6d9 310deg, #f7fcff 360deg
+    #e8f3ff 0deg, #6b97c2 58deg, #c6dff4 120deg,
+    #3f6b96 190deg, #e4f0fd 250deg, #78a1c8 310deg, #e8f3ff 360deg
   );
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 0.5px), #000 calc(100% - var(--ring-w)));
   mask: radial-gradient(farthest-side, transparent calc(100% - var(--ring-w) - 0.5px), #000 calc(100% - var(--ring-w)));
+  /* the hairline is the edge: on paper the band alone averaged 1.25:1 against
+     the page and read as a halo, so the edge is drawn, not implied */
   box-shadow:
-    0 0 0 0.75px rgba(58, 100, 148, 0.7),
-    0 0 3px rgba(18, 40, 66, 0.3);
+    0 0 0 1px rgba(32, 68, 108, 0.85),
+    0 0 0 2px rgba(255, 255, 255, 0.55),
+    0 0 4px rgba(24, 52, 84, 0.22);
   pointer-events: none;
   z-index: 1;
 }
@@ -284,10 +287,12 @@ img { display: block; max-width: 100%; }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: linear-gradient(160deg, #a7c8e8 0%, #6f9bc9 100%);
+  /* a deep slate disc in light, the way the bronze disc carries gold: a pale
+     periwinkle merged into the pale ring and the white stone had no ground */
+  background: linear-gradient(160deg, #567fa8 0%, #2b4560 100%);
   box-shadow:
-    0 0 0 1px rgba(52, 92, 138, 0.85),
-    0 1px 3px rgba(23, 48, 78, 0.34);
+    0 0 0 1px rgba(255, 255, 255, 0.92),
+    0 1px 3px rgba(16, 38, 62, 0.38);
   pointer-events: none;
   z-index: 2;
 }
@@ -1913,7 +1918,7 @@ body { -webkit-tap-highlight-color: transparent; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px var(--p-gutter);
+  padding: 12px var(--gutter);
   border-bottom: 0;
   background: linear-gradient(180deg, rgba(8, 8, 10, 0.88), rgba(8, 8, 10, 0.32));
   backdrop-filter: blur(20px) saturate(1.3);
@@ -2173,7 +2178,7 @@ html[lang='ar'] .field label { letter-spacing: 0; font-size: 12px; }
 
 /* --------------------------------------------------------------- albums */
 .shell.albums-screen { max-width: none; padding: 0; }
-.albums-head { padding: 18px var(--p-gutter) 0; }
+.albums-head { padding: 18px 0 0; }
 .albums-head .eyebrow { margin-bottom: 8px; }
 .albums-head .display { font-size: 36px; }
 html[lang='en'] .albums-head .display { font-size: 42px; }
@@ -2182,7 +2187,7 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px 14px;
-  padding: 22px var(--p-gutter) calc(120px + env(safe-area-inset-bottom));
+  padding: 22px 0 calc(120px + env(safe-area-inset-bottom));
 }
 
 /* One album is a hero, not a lonely card in a half-empty grid. This has to sit
@@ -2190,6 +2195,10 @@ html[lang='en'] .albums-head .display { font-size: 42px; }
 .feed-single { grid-template-columns: minmax(0, 1fr); }
 .feed-single .card-media { aspect-ratio: 16 / 11; }
 .feed-single .card-title { font-size: 21px; }
+/* the hero's own title aligns to the card edge: the card edge is now the same
+   line as the appbar and the album page, so a 4px inner inset would read as a
+   mistake rather than a margin */
+.feed-single .card-body { padding: 12px 0 0; }
 .feed-single .card-meta { font-size: 13px; }
 @media (min-width: 640px) {
   .feed-single { grid-template-columns: minmax(0, 1fr); }
@@ -2491,12 +2500,14 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
      own radius, so a photo's square corner can never cut across the curve. */
   overflow: hidden;
   isolation: isolate;
-  /* Tall enough to hold a standing portrait: at 16/10 a cover-cropped tall
-     photo loses the head entirely. 4/5 keeps the whole figure and the face. */
-  aspect-ratio: 4 / 5;
-  /* the cover is the album's face, not the whole page: capped so the stats and
-     the two actions stay above the fold on a phone */
-  max-height: min(38vh, 340px);
+  /* The frame fills the column; the height is what gets capped. The image is
+     cropped from the top, so a standing portrait keeps its head. */
+  width: 100%;
+  /* the cover is the album's face, not the whole page: a fixed capped height,
+     not an aspect-ratio. With an aspect-ratio the cap was resolved into the
+     width instead (a 260px cover pinned to the inline start with a third of the
+     row empty), so the height owns the cap and the width fills the column. */
+  height: min(38vh, 340px);
   background: var(--surface-2);
   border: 1px solid var(--line);
 }
