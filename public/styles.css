@@ -255,6 +255,49 @@ img { display: block; max-width: 100%; }
   -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - var(--bezel)), #000 0);
 }
 
+/* --- the diamond cut -----------------------------------------------------
+   Cool and bright rather than warm: icy white and pale blue, facet cuts at the
+   diagonals that catch the light, a crisp white edge and a faint cool glow.
+   The gold cut stays as it is; a premium account wears one or the other. */
+.avatar.premium.diamond {
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.95),
+    0 0 7px rgba(150, 196, 240, 0.35),
+    0 1px 2px rgba(20, 30, 50, 0.18);
+}
+
+.avatar.premium.diamond::after {
+  background: conic-gradient(from 0deg,
+    #ffffff 0deg, #e6f3ff 26deg, #b7d3ea 52deg, #7e9ab6 90deg,
+    #a8c4dc 118deg, #ffffff 135deg, #e2f0fd 152deg, #93aec6 180deg,
+    #7a95b0 208deg, #cfe5f7 225deg, #ffffff 240deg, #e8f4ff 262deg,
+    #8aa5bf 300deg, #bcd6ea 330deg, #ffffff 360deg);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.95);
+}
+
+.avatar.premium.diamond::before {
+  background: conic-gradient(from 0deg,
+    #0000 0deg, #0000 40deg, #ffffff 45deg, #0000 50deg,
+    #0000 130deg, #ffffff 135deg, #0000 140deg,
+    #0000 220deg, #ffffff 225deg, #0000 230deg,
+    #0000 310deg, #ffffff 315deg, #0000 320deg, #0000 360deg);
+}
+
+[data-theme="light"] .avatar.premium.diamond {
+  box-shadow:
+    0 0 0 0.5px #ffffff,
+    0 0 0 1px rgba(122, 152, 186, 0.34),
+    0 1px 2px rgba(40, 60, 90, 0.16);
+}
+
+[data-theme="light"] .avatar.premium.diamond::after {
+  background: conic-gradient(from 0deg,
+    #ffffff 0deg, #c8e0f4 26deg, #86a7c6 52deg, #4d6c8a 90deg,
+    #7899b8 118deg, #ffffff 135deg, #c2dcf0 152deg, #5d7e9d 180deg,
+    #47657f 208deg, #a6c6e0 225deg, #ffffff 240deg, #cfe4f4 262deg,
+    #587a97 300deg, #8fb0cb 330deg, #ffffff 360deg);
+}
+
 /* On a white card the same metal needs a deeper edge or it dissolves. */
 [data-theme="light"] .avatar.premium {
   box-shadow: 0 0 0 0.5px rgba(255, 252, 240, 0.9), 0 1px 2px rgba(60, 40, 10, 0.2);
@@ -694,6 +737,68 @@ img { display: block; max-width: 100%; }
   animation: fade-in var(--dur-2) var(--ease) both;
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------------------------------------------------------------- the drawer
+   The account panel. It comes in from the edge the avatar sits on, which is
+   the inline end in both languages: the left in Arabic, the right in English.
+   It follows the finger while it is being dragged, and it settles with the
+   same easing family as the sheets. */
+.drawer {
+  position: fixed;
+  z-index: 62;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(86vw, 348px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-inline-start: 1px solid var(--line);
+  box-shadow: -18px 0 50px rgba(0, 0, 0, 0.26);
+  padding: calc(16px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(var(--drawer-out, 100%));
+  transition: transform 320ms var(--ease-out);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+[dir="rtl"] .drawer {
+  --drawer-out: -100%;
+  box-shadow: 18px 0 50px rgba(0, 0, 0, 0.26);
+}
+.drawer.is-open { transform: translateX(0); }
+.drawer.is-dragging { transition: none; }
+.drawer.is-closing { transform: translateX(var(--drawer-out, 100%)); transition: transform 200ms var(--ease); }
+
+.drawer-head { display: flex; align-items: center; gap: 12px; padding-block-end: 14px; }
+.drawer-head .avatar { width: 52px; height: 52px; font-size: 20px; }
+.drawer-head .who { min-width: 0; flex: 1; }
+.drawer-head .name { font-weight: 700; font-size: var(--t-subtitle); }
+.drawer-head .email {
+  color: var(--text-3);
+  font-size: var(--t-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-counts { display: flex; gap: 10px; padding-block-end: 16px; }
+.drawer-counts .count {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.drawer-counts .count b { font-size: var(--t-subtitle); font-variant-numeric: tabular-nums; }
+.drawer-counts .count span { color: var(--text-3); font-size: var(--t-micro); letter-spacing: var(--track-micro); }
+
+.drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .drawer.is-closing { transition: none; }
+}
 
 .sheet {
   position: fixed;

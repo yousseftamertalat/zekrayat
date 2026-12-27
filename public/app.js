@@ -17,6 +17,7 @@ const state = {
   view: 'loading', // loading | auth | albums | album
   authMode: 'login',
   sheet: null, // { type: 'new-album' | 'invite' | 'upload' | 'account' | 'confirm', ... }
+  drawer: false, // the account panel that comes in from the avatar's edge
   lightbox: null, // { index }
   files: [],
   busy: false,
@@ -34,6 +35,10 @@ const esc = (value) =>
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[ch]));
 
+/** Which premium frame a premium account wears. One flag marks the account;
+ *  this only picks the cut of the stone, and it is a two-value choice. */
+const FRAME = localStorage.getItem('zk.frame') === 'diamond' ? 'diamond' : 'gold';
+
 const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperCase();
 
 /** A quiet, stable colour per person — variety without the candy. */
@@ -44,7 +49,8 @@ function avatarHtml(person, cls = '') {
   // A premium account's photo wears a diamond bezel. The flag comes from the
   // account row, so the frame follows the person everywhere, not one screen.
   const premium = Boolean(person && (person.premium === true || Number(person.premium) === 1));
-  const classes = `avatar${cls ? ' ' + cls : ''}${premium ? ' premium' : ''}`;
+  const frame = premium ? (FRAME === 'diamond' ? ' premium diamond' : ' premium') : '';
+  const classes = `avatar${cls ? ' ' + cls : ''}${frame}`;
   // One wrapper owns the shape, the frame and the size; the photo or the
   // initial sits inside it. That way a frame can be drawn around either.
   const inner = url
@@ -590,6 +596,25 @@ function sheetUpload() {
   `;
 }
 
+/** Everything under the account's head. One body, two containers: the sheet
+ *  and the drawer are the same account screen, so they cannot drift apart. */
+function accountBody() {
+  return `
+    <label class="account-photo">
+      <input id="avatar-input" type="file" accept="image/*" hidden />
+      ${icon('image', 'sm')} ${t('account.changePhoto')}
+    </label>
+    ${installRow()}
+    ${verifyBlock()}
+    ${passwordBlock()}
+    ${sessionsBlock()}
+    ${settingsBlock()}
+    <div class="sheet-actions">
+      <button class="btn btn-outline" data-action="logout">${icon('logout', 'sm')} ${t('action.logout')}</button>
+    </div>
+  `;
+}
+
 function sheetAccount() {
   const user = state.user || {};
   return `
@@ -607,19 +632,36 @@ function sheetAccount() {
           <div class="email">${esc(user.email || '')}</div>
         </div>
       </div>
-      <label class="account-photo">
-        <input id="avatar-input" type="file" accept="image/*" hidden />
-        ${icon('image', 'sm')} ${t('account.changePhoto')}
-      </label>
-      ${installRow()}
-      ${verifyBlock()}
-      ${passwordBlock()}
-      ${sessionsBlock()}
-      ${settingsBlock()}
-      <div class="sheet-actions">
-        <button class="btn btn-outline" data-action="logout">${icon('logout', 'sm')} ${t('action.logout')}</button>
-      </div>
+      ${accountBody()}
     </section>
+  `;
+}
+
+/** The drawer: the same account, in a panel that comes in from the edge the
+ *  avatar sits on, with the counts a person opens it to see. */
+function drawerAccount() {
+  const user = state.user || {};
+  const albums = state.albums || [];
+  const photos = albums.reduce((total, album) => total + (Number(album.photo_count) || 0), 0);
+  return `
+    <div class="scrim drawer-scrim" data-action="close-drawer"></div>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-label="${t('sheet.account.title')}">
+      <div class="drawer-head">
+        ${avatarHtml(user, 'lg')}
+        <div class="who">
+          <div class="name">${esc(user.name || '')}</div>
+          <div class="email" dir="ltr">${esc(user.email || '')}</div>
+        </div>
+        <button class="btn-icon sm" data-action="close-drawer" aria-label="${t('action.close')}">${icon('close', 'sm')}</button>
+      </div>
+      <div class="drawer-counts">
+        <div class="count"><b>${AR(albums.length)}</b><span>${t('drawer.albums')}</span></div>
+        <div class="count"><b>${AR(photos)}</b><span>${t('drawer.photos')}</span></div>
+      </div>
+      <div class="drawer-body">
+        ${accountBody()}
+      </div>
+    </aside>
   `;
 }
 
@@ -1068,6 +1110,143 @@ function closeOverlay(done) {
   }, 230);
 }
 
+/* ------------------------------------------------------------- the drawer */
+
+/* It opens from the edge the avatar sits on. The bar puts its actions at the
+   inline end in both languages, so the avatar - and the drawer - mirror with
+   the language: left in Arabic, right in English. */
+const DRAWER_EDGE = 28;
+let drawerDrag = null;
+
+function drawerOpensLeft() {
+  return getComputedStyle(document.documentElement).direction === 'rtl';
+}
+
+function drawerPanel() {
+  return overlay ? overlay.querySelector('.drawer') : null;
+}
+
+function setDrawerProgress(progress) {
+  const panel = drawerPanel();
+  const scrim = overlay && overlay.querySelector('.drawer-scrim');
+  if (panel) {
+    const out = drawerOpensLeft() ? -100 : 100;
+    panel.style.transform = `translateX(${out * progress}%)`;
+  }
+  if (scrim) scrim.style.opacity = String(1 - progress);
+}
+
+function openDrawer() {
+  if (state.drawer) return;
+  state.drawer = true;
+  state.sheet = null;
+  renderOverlay();
+  const panel = drawerPanel();
+  if (panel) panel.classList.add('is-open');
+  const opener = document.querySelector('[data-action="account"]');
+  if (opener) opener.setAttribute('aria-expanded', 'true');
+  // the back button closes it, like every other panel that covers the page
+  if (!(history.state && history.state.zkDrawer)) {
+    try { history.pushState({ zkDrawer: true }, '', location.href); } catch { /* history is not always writable */ }
+  }
+}
+
+function closeDrawer({ fromHistory = false } = {}) {
+  if (!state.drawer) return;
+  state.drawer = false;
+  const opener = document.querySelector('[data-action="account"]');
+  if (opener) opener.setAttribute('aria-expanded', 'false');
+  const panel = drawerPanel();
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish = () => { drawerDrag = null; renderOverlay(); };
+  if (panel && !calm) {
+    panel.classList.remove('is-dragging');
+    panel.classList.remove('is-open');
+    panel.classList.add('is-closing');
+    const scrim = overlay.querySelector('.drawer-scrim');
+    if (scrim) scrim.classList.add('is-closing');
+    setTimeout(finish, 220);
+  } else {
+    finish();
+  }
+  if (!fromHistory && history.state && history.state.zkDrawer) history.back();
+}
+
+window.addEventListener('popstate', () => {
+  if (state.drawer) closeDrawer({ fromHistory: true });
+});
+
+/* The gesture: it has to start on the edge, and it has to be more sideways than
+   it is up or down, or a scroll would open it by accident. */
+document.addEventListener('pointerdown', (event) => {
+  if (state.lightbox || state.sheet) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  const fromEdge = drawerOpensLeft()
+    ? event.clientX <= DRAWER_EDGE
+    : event.clientX >= window.innerWidth - DRAWER_EDGE;
+
+  if (state.drawer) {
+    const panel = drawerPanel();
+    if (panel && panel.contains(event.target)) {
+      drawerDrag = { mode: 'close', x: event.clientX, y: event.clientY, active: false, at: performance.now() };
+    }
+    return;
+  }
+  if (!fromEdge) return;
+  drawerDrag = { mode: 'open', x: event.clientX, y: event.clientY, active: false, at: performance.now() };
+}, { passive: true });
+
+document.addEventListener('pointermove', (event) => {
+  if (!drawerDrag) return;
+  const dx = event.clientX - drawerDrag.x;
+  const dy = event.clientY - drawerDrag.y;
+
+  if (!drawerDrag.active) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { drawerDrag = null; return; }
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    const inward = drawerOpensLeft() ? dx > 0 : dx < 0;
+    if (drawerDrag.mode === 'open' ? !inward : inward) { drawerDrag = null; return; }
+    drawerDrag.active = true;
+    if (drawerDrag.mode === 'open') {
+      openDrawer();
+      const panel = drawerPanel();
+      if (panel) { panel.classList.add('is-dragging'); panel.classList.remove('is-open'); }
+    } else {
+      const panel = drawerPanel();
+      if (panel) panel.classList.add('is-dragging');
+    }
+  }
+
+  const width = Math.max(1, window.innerWidth * 0.86);
+  const travelled = drawerDrag.mode === 'open' ? Math.abs(dx) : Math.abs(dx);
+  setDrawerProgress(Math.min(1, Math.max(0, 1 - travelled / width)));
+}, { passive: true });
+
+function endDrawerDrag(event) {
+  if (!drawerDrag || !drawerDrag.active) { drawerDrag = null; return; }
+  const dx = event.clientX - drawerDrag.x;
+  const elapsed = Math.max(1, performance.now() - drawerDrag.at);
+  const speed = Math.abs(dx) / elapsed;
+  const width = Math.max(1, window.innerWidth * 0.86);
+  const progress = Math.min(1, Math.max(0, 1 - Math.abs(dx) / width));
+  const settlingOpen = drawerDrag.mode === 'open'
+    ? progress < 0.62 || (speed > 0.45 && progress < 0.95)
+    : progress > 0.55 && speed < 0.45;
+
+  const panel = drawerPanel();
+  drawerDrag = null;
+  if (panel) panel.classList.remove('is-dragging');
+  if (settlingOpen) {
+    if (panel) { panel.classList.add('is-open'); panel.style.transform = ''; }
+    const scrim = overlay && overlay.querySelector('.drawer-scrim');
+    if (scrim) scrim.style.opacity = '';
+  } else {
+    closeDrawer();
+  }
+}
+document.addEventListener('pointerup', endDrawerDrag, { passive: true });
+document.addEventListener('pointercancel', endDrawerDrag, { passive: true });
+
 function renderOverlay() {
   if (!overlay) {
     overlay = document.createElement('div');
@@ -1077,6 +1256,7 @@ function renderOverlay() {
 
   const parts = [];
   if (state.lightbox) parts.push(lightbox());
+  if (state.drawer) parts.push(drawerAccount());
   if (state.sheet) {
     parts.push({
       'new-album': sheetNewAlbum,
@@ -1102,7 +1282,7 @@ function renderOverlay() {
     sheet.appendChild(body);
   });
 
-  const open = Boolean(state.lightbox || state.sheet);
+  const open = Boolean(state.lightbox || state.sheet || state.drawer);
   document.body.style.overflow = open ? 'hidden' : '';
 
   hydrateImages(overlay);
@@ -1794,6 +1974,11 @@ document.addEventListener('click', async (event) => {
       });
       return;
 
+    case 'close-drawer':
+      if (event.target.closest('.drawer') && !event.target.closest('[data-action="close-drawer"]')) return;
+      closeDrawer();
+      return;
+
     case 'close-sheet':
       // clicking the sheet card itself must not close it
       if (event.target.closest('.sheet') && !event.target.closest('[data-action="close-sheet"]')) return;
@@ -1868,6 +2053,7 @@ document.addEventListener('click', async (event) => {
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    if (state.drawer) { closeDrawer(); return; }
     if (state.sheet) { state.sheet = null; renderOverlay(); return; }
     if (state.lightbox) { state.lightbox = null; renderOverlay(); return; }
   }

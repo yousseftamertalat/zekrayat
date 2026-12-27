@@ -65,6 +65,8 @@ const I18N = {
     'albums.emptyTitle': 'ابدأ أول ألبوم',
     'albums.emptyBody': 'اجمع صوركم وذكرياتكم في مكان واحد، وابعت العزومة لزمايلك.',
     'albums.new': 'ألبوم جديد',
+    'drawer.albums': 'ألبوم',
+    'drawer.photos': 'صورة',
 
     /* counts */
     'count.albumOne': 'ألبوم واحد',
@@ -302,6 +304,8 @@ const I18N = {
     'albums.emptyTitle': 'Start your first album',
     'albums.emptyBody': 'Put your photos in one place, then invite your friends in.',
     'albums.new': 'New album',
+    'drawer.albums': 'albums',
+    'drawer.photos': 'photos',
 
     /* counts */
     'count.albumOne': '1 album',
