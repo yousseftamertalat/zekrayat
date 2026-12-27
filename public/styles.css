@@ -221,7 +221,11 @@ img { display: block; max-width: 100%; }
    rather than drawn around it. Cool and bright: icy white over pale blue, a
    crisp white edge, a faint cool glow. It is sized per avatar, so it stays
    legible on a 30px row avatar without swallowing the photo. */
-.avatar.marked {
+/* The bezel is the tier, so the one screen where a person is looked at on
+   their own - the member card - wears it for a regular member too, in silver.
+   A ringless avatar there read as "no tier" rather than "regular". */
+.avatar.marked,
+.member-card .avatar {
   position: relative;
   overflow: visible;
   /* The ring is the edge now. The avatar's own hairline border would sit
@@ -231,11 +235,14 @@ img { display: block; max-width: 100%; }
   --ring-w: 1.5px;
   --ring-gap: 3px;
 }
+/* the member card's photo used to carry a glow instead of a frame */
+.member-card .avatar { box-shadow: none; }
 
 /* The ring: a circular bezel in the diamond's material, separated from the
    photo by a gap of card, with its own edge so it never depends on the
    background to be visible. Drawn outside the avatar's box. */
-.avatar.marked::before {
+.avatar.marked::before,
+.member-card .avatar::before {
   content: '';
   position: absolute;
   inset: calc(-1 * (var(--ring-gap) + var(--ring-w)));
@@ -258,7 +265,8 @@ img { display: block; max-width: 100%; }
 /* The edge of the ring, drawn rather than implied: on paper the band alone
    read as a halo at 1x. It sits on the band's outer pixel, so the ring ends in
    a line in both themes. */
-.avatar.marked::after {
+.avatar.marked::after,
+.member-card .avatar::after {
   content: '';
   position: absolute;
   inset: calc(-1 * (var(--ring-gap) + var(--ring-w)));
@@ -267,14 +275,33 @@ img { display: block; max-width: 100%; }
   pointer-events: none;
   z-index: 1;
 }
-[data-theme="dark"] .avatar.marked::after { border-color: rgba(178, 214, 248, 0.42); }
+[data-theme="dark"] .avatar.marked::after,
+[data-theme="dark"] .member-card .avatar::after { border-color: rgba(178, 214, 248, 0.42); }
+/* neutral silver: a regular member is framed, not decorated */
+.member-card .avatar:not(.marked)::before {
+  background: conic-gradient(
+    from 210deg,
+    #f2f4f7 0deg, #a2aab8 58deg, #d9dde4 120deg,
+    #838d9d 190deg, #eceff3 250deg, #aab2c0 310deg, #f2f4f7 360deg
+  );
+}
+.member-card .avatar:not(.marked)::after { border-color: rgba(74, 82, 96, 0.45); }
+[data-theme="dark"] .member-card .avatar:not(.marked)::before {
+  background: conic-gradient(
+    from 210deg,
+    #c9cfda 0deg, #6c7787 58deg, #aab3c1 120deg,
+    #55606f 190deg, #d2d8e1 250deg, #7b8697 310deg, #c9cfda 360deg
+  );
+}
+[data-theme="dark"] .member-card .avatar:not(.marked)::after { border-color: rgba(196, 206, 220, 0.42); }
 .avatar.gold::after { border-color: rgba(132, 92, 24, 0.55); }
 [data-theme="dark"] .avatar.gold::after { border-color: rgba(226, 190, 120, 0.45); }
 
 .avatar.sm.marked { --ring-w: 1px; --ring-gap: 2px; }
 .avatar.lg.marked,
 .account-head .avatar.marked,
-.drawer-head .avatar.marked { --ring-w: 2.5px; --ring-gap: 5px; }
+.drawer-head .avatar.marked,
+.member-card .avatar { --ring-w: 2.5px; --ring-gap: 5px; }
 
 [data-theme="dark"] .avatar.marked::before {
   background: conic-gradient(
