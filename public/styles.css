@@ -395,8 +395,15 @@ img { display: block; max-width: 100%; }
   gap: 16px 14px;
   align-items: start;
 }
+/* One album is a hero, not a lonely card in a half-empty grid. */
+.feed-single { grid-template-columns: minmax(0, 1fr); }
+.feed-single .card-media { aspect-ratio: 16 / 11; }
+.feed-single .card-title { font-size: 21px; }
+.feed-single .card-meta { font-size: 13px; }
 @media (min-width: 640px) {
   .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; }
+  .feed-single { grid-template-columns: minmax(0, 1fr); }
+  .feed-single .card-media { aspect-ratio: 16 / 7; }
 }
 @media (min-width: 1080px) {
   .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 24px; }
@@ -474,12 +481,19 @@ img { display: block; max-width: 100%; }
 .album-top .grow { flex: 1; min-width: 0; }
 .album-top .album-title {
   margin: 0;
-  font-size: var(--t-title);
+  font-size: 24px;
+  letter-spacing: -0.01em;
   font-weight: 800;
-  line-height: 1.3;
+  /* room for the descenders inside the two-line clamp: at a tighter leading the
+     clamp cuts the tail of a letter like ة */
+  line-height: 1.5;
+  /* a long album name gets a second line instead of an ellipsis at the first
+     hint of length, and never more than two */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .album-hero { margin-bottom: 20px; }
@@ -1745,6 +1759,16 @@ body {
 .btn.sm { height: 34px; padding: 0 14px; font-size: var(--t-micro); border-radius: var(--r-full); }
 
 .invite-list { display: flex; flex-direction: column; gap: 10px; }
+.invite-empty {
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  color: var(--text-3);
+  font-size: var(--t-small);
+  text-align: center;
+  background: var(--surface-2);
+}
 .invite-row {
   display: flex;
   align-items: center;
@@ -2466,6 +2490,9 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   /* Tall enough to hold a standing portrait: at 16/10 a cover-cropped tall
      photo loses the head entirely. 4/5 keeps the whole figure and the face. */
   aspect-ratio: 4 / 5;
+  /* the cover is the album's face, not the whole page: capped so the stats and
+     the two actions stay above the fold on a phone */
+  max-height: min(38vh, 340px);
   background: var(--surface-2);
   border: 1px solid var(--line);
 }

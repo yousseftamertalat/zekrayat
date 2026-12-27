@@ -370,7 +370,7 @@ function viewAlbums() {
         </header>
 
         ${albums.length ? `
-          <div class="feed">${albums.map(albumCard).join('')}</div>
+          <div class="feed${albums.length === 1 ? ' feed-single' : ''}">${albums.map(albumCard).join('')}</div>
         ` : `
           <div class="empty">
             <div class="glyph">${icon('images')}</div>
