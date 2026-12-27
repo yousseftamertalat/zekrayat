@@ -767,6 +767,26 @@ function passwordBlock() {
     </form>`;
 }
 
+/** The same reading the server does, for the one session whose agent string the
+ *  server may have missed: the device the person is holding right now. */
+function uaLabel() {
+  const s = navigator.userAgent || '';
+  const os = /iPhone|iPod/.test(s) ? 'iPhone'
+    : /iPad/.test(s) ? 'iPad'
+    : /Android/.test(s) ? 'Android'
+    : /Windows/.test(s) ? 'Windows'
+    : /Macintosh|Mac OS X/.test(s) ? 'Mac'
+    : /Linux/.test(s) ? 'Linux'
+    : '';
+  const br = /Edg\//.test(s) ? 'Edge'
+    : /OPR\//.test(s) ? 'Opera'
+    : /Chrome\//.test(s) ? 'Chrome'
+    : /Firefox\//.test(s) ? 'Firefox'
+    : /Safari\//.test(s) ? 'Safari'
+    : '';
+  return [os, br].filter(Boolean).join(' · ');
+}
+
 function sessionsBlock() {
   const list = state.sessions;
   const rows = list === null
@@ -774,7 +794,7 @@ function sessionsBlock() {
     : list.map((s) => `
         <li class="session-row">
           <span class="row-copy">
-            <strong>${esc(s.device || t('sessions.browser'))}</strong>
+            <strong>${esc(s.device || (s.current ? uaLabel() : '') || t('sessions.browser'))}</strong>
             <span>${s.current ? t('sessions.this') : t('sessions.lastSeen', { when: timeAgo(s.last_seen) })}</span>
           </span>
           ${s.current || !s.id ? '' : `<button class="btn-icon sm" data-action="revoke-session" data-sid="${esc(s.id)}" aria-label="${t('sessions.revoke')}">${icon('close', 'sm')}</button>`}
