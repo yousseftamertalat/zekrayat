@@ -1963,6 +1963,8 @@ html[dir='rtl'] .link-row { padding: 9px 12px 9px 10px; }
 }
 .join-mark { width: 88px; height: 88px; border-radius: 24px; }
 .join-card {
+  --join-pad: 22px;
+  --join-inset: 12px;
   width: 100%;
   max-width: 420px;
   padding: 26px 22px 24px;
@@ -2142,16 +2144,32 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 .menu-row:hover { opacity: 0.82; }
 .menu-row.danger { color: #ff6b7d; }
 
-.join-card.has-cover { padding-top: 0; overflow: hidden; }
+.join-card.has-cover {
+  /* the cover is the card's hero: it rises above the card's top edge so the
+     card's outline crosses the figure, and it is inset from the card's sides so
+     that outline stays visible on both sides of him instead of being swallowed
+     by a full-bleed photo */
+  position: relative;
+  padding-top: 0;
+  overflow: visible;
+  margin-top: 108px;
+}
 .join-cover {
   display: block;
-  width: calc(100% + 2 * var(--p-card, 20px));
-  margin: 0 calc(-1 * var(--p-card, 20px)) 18px;
-  aspect-ratio: 16 / 10;
+  width: calc(100% + var(--join-pad) + var(--join-pad) - var(--join-inset) - var(--join-inset));
+  max-width: none;
+  margin: -110px calc(var(--join-inset) - var(--join-pad)) 6px;
+  aspect-ratio: 5 / 4;
   object-fit: cover;
+  border-radius: 24px;
   /* a wide crop of a standing photo cuts the head off at the neck; bias the
      window upward so the subject stays whole */
-  object-position: 50% 22%;
+  object-position: 50% 8%;
+  /* the photo dissolves into the card instead of ending on a hard line, so the
+     figure reads as coming out of the card rather than pasted onto it */
+  -webkit-mask-image: linear-gradient(180deg, #000 74%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, #000 74%, rgba(0, 0, 0, 0) 100%);
+  box-shadow: 0 24px 50px -30px rgba(22, 12, 44, 0.5);
 }
 
 /* A cover with transparency sits on a tinted plate instead of showing the card
