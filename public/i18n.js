@@ -560,7 +560,19 @@ function applyTheme(pref = storedTheme()) {
 
 function setTheme(pref) {
   const next = pref === 'light' || pref === 'dark' ? pref : 'system';
+  const before = document.documentElement.dataset.theme;
   localStorage.setItem(THEME_KEY, next);
+  const after = resolvedTheme(next);
+  // One switch changes hundreds of surfaces at once. For a third of a second
+  // every element is allowed to transition its colours, so the whole screen
+  // moves together instead of the page background fading while the rest snaps.
+  const root = document.documentElement;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!calm && before !== after) {
+    root.classList.add('theme-fading');
+    clearTimeout(setTheme._t);
+    setTheme._t = setTimeout(() => root.classList.remove('theme-fading'), 340);
+  }
   applyTheme(next);
 }
 

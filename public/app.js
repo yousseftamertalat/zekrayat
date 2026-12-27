@@ -1033,6 +1033,31 @@ function sheetAlbumMenu() {
   `;
 }
 
+/**
+ * Sheets and the viewer used to vanish the instant they were dismissed. They
+ * now play their way out first, and the DOM is cleared when the exit finishes.
+ * Reduced motion skips the wait entirely.
+ */
+let overlayClosing = false;
+let themeRenderTimer = 0;
+function closeOverlay(done) {
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sheet = overlay && overlay.querySelector('.sheet');
+  const box = overlay && overlay.querySelector('.lightbox');
+  if (!overlay || overlayClosing || calm || (!sheet && !box)) { done(); return; }
+  overlayClosing = true;
+  overlay.classList.add('is-closing');
+  if (sheet) sheet.classList.add('is-closing');
+  if (box) box.classList.add('is-closing');
+  const scrim = overlay.querySelector('.scrim');
+  if (scrim) scrim.classList.add('is-closing');
+  setTimeout(() => {
+    overlayClosing = false;
+    done();
+    if (overlay) overlay.classList.remove('is-closing');
+  }, 230);
+}
+
 function renderOverlay() {
   if (!overlay) {
     overlay = document.createElement('div');
@@ -1484,10 +1509,17 @@ document.addEventListener('click', async (event) => {
       return;
     }
 
-    case 'set-theme':
+    case 'set-theme': {
+      // The colours are driven by CSS variables on the root, so the cross-fade
+      // has to play on the DOM that is already on screen. Re-rendering now would
+      // replace every node and there would be nothing left to transition; the
+      // re-render lands after the fade instead, and only the few controls whose
+      // markup depends on the theme change with it.
       setTheme(target.dataset.value);
-      render();
+      clearTimeout(themeRenderTimer);
+      themeRenderTimer = setTimeout(render, 300);
       return;
+    }
 
     case 'set-lang':
       setLang(target.dataset.value);
@@ -1682,17 +1714,21 @@ document.addEventListener('click', async (event) => {
       return;
 
     case 'close-lightbox':
-      state.lightbox = null;
-      renderOverlay();
+      closeOverlay(() => {
+        state.lightbox = null;
+        renderOverlay();
+      });
       return;
 
     case 'close-sheet':
       // clicking the sheet card itself must not close it
       if (event.target.closest('.sheet') && !event.target.closest('[data-action="close-sheet"]')) return;
-      if (state.sheet && state.sheet.type === 'ios-guide') localStorage.setItem('zk.iosGuide', '1');
-      state.sheet = null;
-      state.files = [];
-      renderOverlay();
+      closeOverlay(() => {
+        if (state.sheet && state.sheet.type === 'ios-guide') localStorage.setItem('zk.iosGuide', '1');
+        state.sheet = null;
+        state.files = [];
+        renderOverlay();
+      });
       return;
 
     case 'logout':

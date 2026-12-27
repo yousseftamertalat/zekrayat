@@ -431,20 +431,98 @@ img { display: block; max-width: 100%; }
 
 /* ------------------------------------------------------------------ boot mark */
 
+/* The first paint is the shape of the screen that is coming: a mark, a title
+   line and two album cards, all breathing while the data lands. */
 .boot {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
   pointer-events: none;
+  padding: 18px var(--p-gutter) 0;
+  overflow: hidden;
+}
+.boot-shell {
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.boot-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .boot-mark {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  opacity: 0.85;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  opacity: 0.9;
   animation: boot-breathe 1.7s var(--ease) infinite;
   box-shadow: 0 18px 40px -18px rgba(80, 40, 160, 0.55);
+}
+.boot-chip {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--line);
+  opacity: 0.55;
+}
+.boot-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+.boot-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+  opacity: 0.5;
+}
+.boot-line.tall {
+  height: 26px;
+  border-radius: 10px;
+}
+.w-40 { width: 40%; }
+.w-50 { width: 50%; }
+.w-60 { width: 60%; }
+.w-70 { width: 70%; }
+.w-80 { width: 80%; }
+.boot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 14px;
+  margin-top: 2px;
+}
+.boot-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  overflow: hidden;
+  padding-bottom: 2px;
+  background: var(--surface);
+}
+.boot-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: var(--line);
+  opacity: 0.75;
+  overflow: hidden;
+}
+/* the sweep, not a bright tile: the placeholder stays the colour of a surface
+   and only the light passes over it */
+.boot-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 24%, rgba(255, 255, 255, 0.28) 42%, transparent 60%);
+  background-size: 220% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+.boot-card .boot-line { margin: 10px 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .boot-media::after { animation: none; opacity: 0; }
 }
 @keyframes boot-breathe {
   0%, 100% { transform: scale(1); opacity: 0.72; }
@@ -587,6 +665,41 @@ img { display: block; max-width: 100%; }
   animation: sheet-in var(--dur-3) var(--ease-out) both;
 }
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+
+/* Leaving is an animation too: the sheet slides back down, the scrim and the
+   viewer fade, and the DOM is cleared once the exit has played. */
+@keyframes sheet-out { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes sheet-out-desktop { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes lightbox-img-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.97); } }
+.sheet.is-closing { animation: sheet-out 220ms var(--ease) both; }
+.scrim.is-closing { animation: fade-out 200ms var(--ease) both; }
+.lightbox.is-closing { animation: fade-out 200ms var(--ease) both; }
+.lightbox.is-closing .lightbox-stage img { animation: lightbox-img-out 200ms var(--ease) both; }
+#overlay.is-closing { pointer-events: none; }
+@media (min-width: 720px) {
+  .sheet.is-closing { animation: sheet-out-desktop 200ms var(--ease) both; }
+}
+
+/* A theme switch is one change to hundreds of surfaces. For a third of a second
+   everything is allowed to transition its colours so the whole screen moves
+   together, then the rule goes away and the interface is instant again. */
+html.theme-fading *,
+html.theme-fading *::before,
+html.theme-fading *::after {
+  transition:
+    background-color 260ms var(--ease),
+    color 260ms var(--ease),
+    border-color 260ms var(--ease),
+    box-shadow 260ms var(--ease),
+    fill 260ms var(--ease),
+    stroke 260ms var(--ease) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-fading *,
+  html.theme-fading *::before,
+  html.theme-fading *::after { transition: none !important; }
+}
 
 @media (min-width: 720px) {
   .sheet {

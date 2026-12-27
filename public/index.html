@@ -47,10 +47,32 @@
     مفيش نت دلوقتي — بتشوف اللي محفوظ على جهازك.
   </div>
   <div id="app">
-    <!-- The first paint. A slow phone spends a moment here, so it gets the app's
-         own mark instead of an empty gradient. renderApp() replaces it. -->
+    <!-- The first paint. A slow phone spends a moment here, so it gets the shape
+         of the screen that is coming - the mark, a title line and two album
+         cards - instead of an empty gradient. renderApp() replaces it. -->
     <div class="boot" aria-hidden="true">
-      <img class="boot-mark" src="/icons/icon-192.png" alt="" width="56" height="56" />
+      <div class="boot-shell">
+        <div class="boot-bar">
+          <img class="boot-mark" src="/icons/icon-192.png" alt="" width="44" height="44" />
+          <span class="boot-chip"></span>
+        </div>
+        <div class="boot-head">
+          <span class="boot-line w-40"></span>
+          <span class="boot-line tall w-70"></span>
+        </div>
+        <div class="boot-grid">
+          <div class="boot-card">
+            <span class="boot-media"></span>
+            <span class="boot-line w-80"></span>
+            <span class="boot-line short w-50"></span>
+          </div>
+          <div class="boot-card">
+            <span class="boot-media"></span>
+            <span class="boot-line w-60"></span>
+            <span class="boot-line short w-40"></span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
