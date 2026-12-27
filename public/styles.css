@@ -1182,6 +1182,10 @@ body.offline #app { padding-top: 34px; }
 .member-row .info { flex: 1; min-width: 0; }
 .member-row .name { font-size: var(--t-small); font-weight: 600; }
 .member-row .sub { font-size: var(--t-micro); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
+/* The email keeps dir=ltr for the address itself, but the row is a right-aligned
+   stack: without this the address started at the far left of a flex:1 box while
+   the name sat on the right, so a member row read on a diagonal. */
+html[lang='ar'] .member-row .sub[dir='ltr'] { text-align: right; }
 .tag {
   font-size: 10.5px;
   font-weight: 600;

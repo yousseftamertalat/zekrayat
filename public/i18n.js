@@ -122,7 +122,7 @@ const I18N = {
     'invite.unlimited': 'لينكات الدعوة مش محدودة عندك.',
     'invite.none': 'مفيش لينكات شغالة دلوقتي',
     'invite.singleUse': 'كل لينك بيستخدم مرة واحدة بس',
-    'invite.expires': 'صالحة {days} أيام',
+    'invite.expires': 'صالح {days} أيام',
     'invite.links': 'لينكاتك الشغالة',
     'invite.quotaFull': 'معاك {total} لينكات شغالة. الغي واحد عشان تعمل جديد.',
 
