@@ -329,14 +329,16 @@ img { display: block; max-width: 100%; }
     0 0 0 0.75px rgba(140, 100, 30, 0.55),
     0 1px 3px rgba(40, 28, 6, 0.32);
 }
+/* a deeper disc than the stone's, so the bright bar has something to stand
+   against: at 9px the silhouette is all that carries the mark */
 .avatar.gold .avatar-badge {
-  background: linear-gradient(160deg, #b8852a 0%, #7d5510 100%);
+  background: linear-gradient(160deg, #7d5510 0%, #3d2905 100%);
   box-shadow:
-    0 0 0 1px rgba(112, 78, 16, 0.9),
+    0 0 0 1px rgba(255, 232, 176, 0.5),
     0 1px 3px rgba(40, 28, 6, 0.35);
 }
 .avatar.gold .avatar-badge .bar-top { fill: #fff3d2; }
-.avatar.gold .avatar-badge .bar-face { fill: #e0ac3f; }
+.avatar.gold .avatar-badge .bar-face { fill: #e8b64c; stroke: rgba(58, 38, 4, 0.45); stroke-width: 0.5; stroke-linejoin: round; }
 .avatar.gold .avatar-badge .bar-edge { fill: none; stroke: #fff8e6; stroke-width: 1.1; stroke-linecap: round; }
 .avatar.gold .avatar-badge svg { filter: drop-shadow(0 0 1.5px rgba(255, 236, 190, 0.65)); }
 
@@ -357,7 +359,7 @@ img { display: block; max-width: 100%; }
     0 1px 3px rgba(0, 0, 0, 0.6);
 }
 [data-theme="dark"] .avatar.gold .avatar-badge .bar-top { fill: #ffe9b0; }
-[data-theme="dark"] .avatar.gold .avatar-badge .bar-face { fill: #c8972f; }
+[data-theme="dark"] .avatar.gold .avatar-badge .bar-face { fill: #d9a63f; stroke: rgba(38, 24, 2, 0.5); stroke-width: 0.5; stroke-linejoin: round; }
 [data-theme="dark"] .avatar.gold .avatar-badge .bar-edge { stroke: #fff2cf; }
 
 /* ------------------------------------------------------------------ layout */
@@ -1712,7 +1714,11 @@ body {
 
 /* --- avatars, badges, invitations, profile photo --- */
 
-.avatar .avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+.avatar .avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit;
+  /* A head-and-shoulders portrait cropped to a circle should not lose the top
+     of the head: the window sits high in the photo. A square source has no
+     overflow to shift, so this changes nothing for it. */
+  object-position: 50% 18%; }
 .avatar .avatar-initial { line-height: 1; }
 .avatar.lg { width: 58px; height: 58px; font-size: 21px; }
 
@@ -2720,9 +2726,11 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   max-width: 420px;
   padding: 18px 20px calc(18px + env(safe-area-inset-bottom));
   border-radius: 22px 22px 0 0;
-  background: var(--sheet);
-  border-top: 1px solid var(--line);
-  box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.32);
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(30px) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(30px) saturate(var(--glass-sat));
+  border-top: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-2), inset 0 1px 0 var(--glass-highlight);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -2802,3 +2810,66 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 .crop-actions .btn {
   flex: 1 1 0;
 }
+
+/* ------------------------------------------------------------ member card */
+/* One person, small and quiet: the same material as the sheets, nothing loud. */
+.member-scrim { z-index: 72; }
+.member-card {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 73;
+  margin: 0 auto;
+  max-width: 340px;
+  padding: 22px 20px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  /* the same glass as the sheets, so the card belongs to the same family */
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(30px) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(30px) saturate(var(--glass-sat));
+  border-top: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-2), inset 0 1px 0 var(--glass-highlight);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  animation: crop-up 240ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .member-card { animation: none; }
+}
+.member-card-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 2px;
+}
+.member-card-name {
+  font-size: var(--t-subtitle);
+  font-weight: 700;
+  color: var(--ink);
+  text-align: center;
+}
+.member-card-tier { font-size: var(--t-small); color: var(--text-3); }
+.member-card-tier.gold { color: #a8771f; }
+.member-card-tier.diamond { color: #5b8cbd; }
+[data-theme="dark"] .member-card-tier.gold { color: #e0b862; }
+[data-theme="dark"] .member-card-tier.diamond { color: #a8cdea; }
+.member-card-grant {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.member-card-grant .btn { width: 100%; }
+.member-card-note {
+  margin: 0;
+  text-align: center;
+  font-size: var(--t-micro);
+  color: var(--text-3);
+}
+.member-card > .btn-quiet { width: 100%; }
+.member-row[role="button"] { cursor: pointer; }
+.member-row[role="button"]:active { background: var(--surface-2); }

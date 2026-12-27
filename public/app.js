@@ -50,9 +50,9 @@ const GEM = `
  *  bullion bar at a slight angle, a bright top face over a warmer front. */
 const INGOT = `
   <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-    <path class="bar-top" d="M6.6 8.6 9.4 4.8H21.4L18.6 8.6Z" />
-    <path class="bar-face" d="M6.6 8.6H18.6L20.6 19.2H4.4Z" />
-    <path class="bar-edge" d="M6.6 8.6H18.6" />
+    <path class="bar-top" d="M4.6 8.6 9.2 4.6H21.2L16.6 8.6Z" />
+    <path class="bar-face" d="M4.6 8.6H16.6L19 17.8H2.2Z" />
+    <path class="bar-edge" d="M4.6 8.6H16.6" />
   </svg>`;
 
 const initial = (name) => (String(name || '?').trim().charAt(0) || '?').toUpperCase();
@@ -1347,6 +1347,9 @@ function cropClamp() {
   const k = (S / Math.min(c.w, c.h)) * c.zoom; // covers the circle in both axes
   const slackX = Math.max(0, (c.w * k - S) / 2);
   const slackY = Math.max(0, (c.h * k - S) / 2);
+  // Open where the avatar already sits: high in the photo, so confirming
+  // without touching anything gives the same framing the app would have picked.
+  if (c.y === null) c.y = 0.64 * slackY;
   c.x = Math.min(slackX, Math.max(-slackX, c.x));
   c.y = Math.min(slackY, Math.max(-slackY, c.y));
   c.k = k;
@@ -1448,7 +1451,7 @@ function openCrop(file) {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
-    state.crop = { src: url, w: img.naturalWidth, h: img.naturalHeight, zoom: 1, x: 0, y: 0 };
+    state.crop = { src: url, w: img.naturalWidth, h: img.naturalHeight, zoom: 1, x: 0, y: null };
     renderOverlay();
   };
   img.onerror = () => {
