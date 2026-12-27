@@ -1189,6 +1189,13 @@ body.offline #app { padding-top: 34px; }
    stack: without this the address started at the far left of a flex:1 box while
    the name sat on the right, so a member row read on a diagonal. */
 html[lang='ar'] .member-row .sub[dir='ltr'] { text-align: right; }
+/* A Latin run keeps its own direction so the address or the URL is not
+   bidi-mangled, but it still belongs to the column it sits in. In Arabic that
+   column reads from the right, so the run aligns to the same edge as the Arabic
+   line above it instead of floating off to the left of its own box. */
+html[lang='ar'] .account-head .email,
+html[lang='ar'] .drawer-head .who .email,
+html[lang='ar'] .link-url { text-align: right; }
 .tag {
   font-size: 10.5px;
   font-weight: 600;
