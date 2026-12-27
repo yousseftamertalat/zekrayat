@@ -96,10 +96,13 @@ img { display: block; max-width: 100%; }
 
 ::selection { background: var(--accent-soft); color: var(--text); }
 
+/* The keyboard ring. Its colour is ink on the cream theme and paper on the
+   near-black one, so it never dissolves into the page, and it is drawn outside
+   the box with a 2px gap so nothing shifts when it appears. It follows the
+   element's own radius instead of squaring off a round button. */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
-  border-radius: 8px;
 }
 
 /* ------------------------------------------------------------------ icons */
@@ -171,13 +174,19 @@ img { display: block; max-width: 100%; }
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; }
 
 .btn-primary { background: var(--accent); color: var(--accent-ink); }
-.btn-primary:hover:not(:disabled) { background: #ff6f8a; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+}
 
 .btn-outline { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.03); }
-.btn-outline:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled) { background: var(--hover-1); }
+}
 
 .btn-quiet { color: var(--text-2); }
-.btn-quiet:hover:not(:disabled) { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-quiet:hover:not(:disabled) { color: var(--text); background: var(--hover-2); }
+}
 
 .btn-danger { color: #ff8a95; border-color: rgba(255, 92, 122, 0.35); background: rgba(255, 92, 122, 0.08); }
 
@@ -191,10 +200,14 @@ img { display: block; max-width: 100%; }
   background: transparent;
   border: 1px solid transparent;
 }
-.btn-icon:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-icon:hover:not(:disabled) { background: var(--hover-1); }
+}
 .btn-icon.solid { background: rgba(255, 255, 255, 0.06); border-color: var(--line); }
 .btn-icon.accent { background: var(--accent); color: var(--accent-ink); }
-.btn-icon.accent:hover:not(:disabled) { background: #ff6f8a; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-icon.accent:hover:not(:disabled) { background: var(--accent-hover); }
+}
 .btn-icon.sm { width: 34px; height: 34px; }
 
 .avatar {
@@ -455,9 +468,12 @@ img { display: block; max-width: 100%; }
   border-radius: var(--r-m);
   overflow: hidden;
   border: 1px solid var(--line);
-  transition: border-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+  transition: border-color var(--dur-2) var(--ease), transform var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
 }
-.card:hover .card-media { border-color: var(--line-strong); }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card-media { border-color: var(--line-strong); }
+}
 .card:active .card-media { transform: scale(0.99); }
 .card-media img {
   width: 100%; height: 100%;
@@ -467,7 +483,9 @@ img { display: block; max-width: 100%; }
   transition: opacity 520ms var(--ease), transform 720ms var(--ease);
 }
 .card-media img.loaded { opacity: 1; transform: none; }
-.card:hover .card-media img.loaded { transform: scale(1.03); }
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card-media img.loaded { transform: scale(1.03); }
+}
 .card-media .placeholder {
   position: absolute; inset: 0;
   display: grid; place-items: center;
@@ -580,7 +598,9 @@ img { display: block; max-width: 100%; }
   inset: -8px -4px;
   border-radius: 999px;
 }
-.members-chip:hover { background: var(--surface-2); }
+@media (hover: hover) and (pointer: fine) {
+  .members-chip:hover { background: var(--surface-2); }
+}
 .members-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [data-theme="dark"] .members-chip { background: rgba(255, 255, 255, 0.05); }
 
@@ -1099,7 +1119,9 @@ html.theme-fading *::after {
   border: 1px solid var(--line);
   color: var(--text-2);
 }
-.sheet-head .btn-icon:hover:not(:disabled) { opacity: 0.68; }
+@media (hover: hover) and (pointer: fine) {
+  .sheet-head .btn-icon:hover:not(:disabled) { opacity: 0.68; }
+}
 .sheet-head .btn-icon .icon { width: 20px; height: 20px; stroke-width: 2.1; }
 .sheet-head h2 { margin: 0; font-size: var(--t-subtitle); font-weight: 700; flex: 1; }
 .sheet-sub { margin: 4px 0 18px; color: var(--text-3); font-size: var(--t-small); line-height: 1.65; }
@@ -1200,7 +1222,9 @@ body.offline #app { padding-top: 34px; }
   cursor: pointer;
   transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
-.dropzone:hover { border-color: rgba(255, 92, 122, 0.5); background: rgba(255, 92, 122, 0.05); }
+@media (hover: hover) and (pointer: fine) {
+  .dropzone:hover { border-color: rgba(255, 92, 122, 0.5); background: rgba(255, 92, 122, 0.05); }
+}
 .dropzone .glyph { color: var(--accent); }
 
 .picked { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
@@ -1422,7 +1446,9 @@ html[lang='ar'] .link-url { text-align: right; }
   cursor: pointer;
   transition: background var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
 }
-.lightbox-nav:hover { background: rgba(40, 40, 46, 0.85); }
+@media (hover: hover) and (pointer: fine) {
+  .lightbox-nav:hover { background: rgba(40, 40, 46, 0.85); }
+}
 /* A disabled arrow is gone, not a ghost: at 0.25 opacity the dark chevron on
    white glass vanished in light while the white one still showed in dark, so
    the same control read as two different things. An album at its first or last
@@ -1631,7 +1657,9 @@ body {
   border-color: var(--glass-border);
   box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
-.lightbox-nav:hover { background: var(--glass-bg-strong); filter: brightness(1.15); }
+@media (hover: hover) and (pointer: fine) {
+  .lightbox-nav:hover { background: var(--glass-bg-strong); filter: brightness(1.15); }
+}
 
 .toast {
   inset-block-start: calc(16px + env(safe-area-inset-top));
@@ -1795,7 +1823,9 @@ body.offline .toast { inset-block-start: calc(58px + env(safe-area-inset-top)); 
   border-radius: var(--r-full);
   animation: welcome-name 700ms var(--ease-out) 700ms both;
 }
-.welcome-skip:hover { color: var(--text-2); }
+@media (hover: hover) and (pointer: fine) {
+  .welcome-skip:hover { color: var(--text-2); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .welcome,
@@ -1953,7 +1983,9 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
-.account-photo:hover { border-color: var(--accent); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .account-photo:hover { border-color: var(--accent); color: var(--text); }
+}
 
 @media (max-width: 400px) {
   .invite-row { flex-wrap: wrap; }
@@ -1987,7 +2019,9 @@ body {
   cursor: pointer;
   transition: transform var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease);
 }
-.square-btn:hover { border-color: var(--line-strong); }
+@media (hover: hover) and (pointer: fine) {
+  .square-btn:hover { border-color: var(--line-strong); }
+}
 .square-btn:active { transform: scale(0.96); }
 .square-btn.sm { width: 36px; height: 36px; border-radius: 12px; }
 
@@ -2825,7 +2859,9 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
   font-weight: 600;
   text-align: start;
 }
-.menu-row:hover { opacity: 0.82; }
+@media (hover: hover) and (pointer: fine) {
+  .menu-row:hover { opacity: 0.82; }
+}
 .menu-row.danger { color: #ff6b7d; }
 
 .join-card.has-cover {
@@ -3228,4 +3264,76 @@ html[dir='rtl'] .charhero .chip { padding: 0 10px 0 15px; }
 @keyframes sheet-out-center {
   from { opacity: 1; transform: translateY(-50%) scale(1); }
   to { opacity: 0; transform: translateY(-46%) scale(0.985); }
+}
+
+/* ---------------------------------------------------------------------------
+   Pointer states.
+
+   A mouse gets a hover on every target; a touch screen gets none of it, because
+   every hover rule in this file sits inside `@media (hover: hover) and (pointer:
+   fine)`. That is what stops a tap on a phone leaving a tile lit up afterwards.
+
+   The keyboard gets a ring drawn in ink on the cream theme and in paper on the
+   near-black one, so it is visible against both instead of being a default
+   outline that disappears on one of them. Nothing here changes a size, a
+   position or a duration: only colour, border and shadow.
+   ------------------------------------------------------------------------- */
+
+:root {
+  --ring: #f8f4f0;                     /* paper on the near-black */
+  --accent-hover: #ff9077;
+  --hover-1: rgba(255, 255, 255, 0.09);
+  --hover-2: rgba(255, 255, 255, 0.06);
+  --p-lift-hover: 0 40px 84px -34px rgba(0, 0, 0, 1), inset 0 1px 0 rgba(214, 204, 255, 0.18),
+    inset 0 0 0 1px rgba(198, 186, 255, 0.26);
+}
+
+:root[data-theme='light'] {
+  --ring: #1a1420;                     /* ink on the cream */
+  --accent-hover: #b53c22;
+  --hover-1: rgba(28, 22, 18, 0.075);
+  --hover-2: rgba(28, 22, 18, 0.055);
+  --p-lift-hover: 0 36px 72px -28px rgba(56, 42, 78, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 0 0 1px rgba(28, 22, 18, 0.20);
+}
+
+/* A tile is one target: the ring goes round the photo, where the hover is,
+   rather than round the photo and the name under it as one tall box. */
+.card:focus-visible { outline: none; }
+.card:focus-visible .card-media { outline: 2px solid var(--ring); outline-offset: 3px; }
+.shot-media:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+/* these two drew their own accent ring; keep the shape, take the ring colour */
+.avatar-btn:focus-visible,
+.members-chip:focus-visible { outline: 2px solid var(--ring); }
+
+@media (hover: hover) and (pointer: fine) {
+  /* A tile: the frame lifts and the name takes the accent, so a mouse knows the
+     whole tile is one target before it clicks. The tile's frame is its shadow,
+     not a border, so the lift is the shadow. */
+  .card:hover .card-media { box-shadow: var(--p-lift-hover); }
+  .card:hover .card-title { color: var(--accent); }
+
+  /* A photo answers the way a tile does: the frame lifts, the hairline inside
+     it brightens, and the photo takes the same 3% that a tile's photo already
+     took. Same gesture in both places, and no new timing of its own. */
+  .shot:hover .shot-media { border-color: var(--line-strong); }
+  .shot:hover .shot-media::after { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20); }
+  .shot:hover .shot-media img.loaded { transform: scale(1.03); }
+
+  /* tabs */
+  .segmented button:not(.active):hover { background: var(--hover-1); color: var(--text); }
+
+  /* drawer and sheet rows: a row is a surface, so the surface answers, not the
+     whole row fading like a disabled control */
+  .menu-row:hover {
+    opacity: 1;
+    background: var(--surface-3);
+    border-color: var(--line-strong);
+  }
+  .install-row:hover { border-color: var(--accent); }
+  .member-row[role='button']:hover { background: var(--surface-2); }
+  .picked .remove:hover { background: rgba(8, 8, 10, 0.92); }
+
+  /* the wordmark was the one thing in the bar that answered to nothing */
+  .wordmark:hover { opacity: 0.82; }
 }
