@@ -2758,6 +2758,25 @@ window.addEventListener('offline', () => setOffline(true));
 setOffline(!navigator.onLine);
 
 if ('serviceWorker' in navigator) {
+  // A new shell takes over the moment it installs, but this page keeps running
+  // the JavaScript it loaded with. That is how a fix can be live and still not
+  // be the thing the person is looking at. When a newer shell claims a page that
+  // an older one was already running, reload once so they are on it, and only
+  // when nothing is open or being typed into.
+  let controlled = Boolean(navigator.serviceWorker.controller);
+  let reloadedForShell = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // The first claim of a page that had no worker is not an update: it is this
+    // page's own install, and reloading for it would be a reload on first visit.
+    if (!controlled) { controlled = true; return; }
+    if (reloadedForShell) return;
+    if (document.visibilityState !== 'visible') return;
+    if (state.sheet || state.member || state.drawer || state.lightbox || state.crop) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+    reloadedForShell = true;
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
